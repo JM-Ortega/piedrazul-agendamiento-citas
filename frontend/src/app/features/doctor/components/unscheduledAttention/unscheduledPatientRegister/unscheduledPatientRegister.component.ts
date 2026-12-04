@@ -30,7 +30,7 @@ import {
 import { UnscheduledAttention } from '../../../../../shared/models/dtos/unscheduledAttention.dto';
 import { AppError } from '../../../../../shared/models/interfaces/apiError.model';
 
-const OBSERVATION_MAX_LENGTH = 300;
+const OBSERVATION_MAX_LENGTH = 700;
 
 /**
  * Registro de un paciente nuevo + captura de la observación clínica para
