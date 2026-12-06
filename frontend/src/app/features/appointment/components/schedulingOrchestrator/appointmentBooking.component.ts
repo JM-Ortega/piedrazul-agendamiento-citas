@@ -149,8 +149,8 @@ export class AppointmentBookingComponent implements OnInit {
           this.loadDoctors();
         },
         error: (err: AppError) => {
-          this.state.globalErrorMessage.set(err.message);
           this.loadDoctors();
+          this.state.globalErrorMessage.set(err.message);
         },
       });
   }
@@ -169,9 +169,9 @@ export class AppointmentBookingComponent implements OnInit {
           this.state.step.set(this.state.schedulingStep());
         },
         error: (err: AppError) => {
-          this.state.globalErrorMessage.set(err.message);
           this.state.isNewPatient.set(false);
           this.loadDoctors();
+          this.state.globalErrorMessage.set(err.message);
           this.state.step.set(this.state.schedulingStep());
         },
       });

@@ -115,7 +115,7 @@ describe('AppointmentBookingComponent', () => {
       expect(cita.doctorCalls).toEqual([{ patientId: 'p1', origin: 'MANUAL' }]);
     });
 
-    it('doctor: si falla la búsqueda del paciente, aun así carga médicos', () => {
+    it('doctor: si falla la búsqueda del paciente, muestra el error y aun así carga médicos', () => {
       cita.patient$ = throwError(
         () => ({ message: 'Falla de red' }) as AppError
       );
@@ -124,11 +124,7 @@ describe('AppointmentBookingComponent', () => {
 
       expect(cita.doctorCalls.length).toBe(1);
       expect(state.patientId()).toBeNull();
-
-      // BUG conocido: el componente pone el error en globalErrorMessage y
-      // enseguida loadDoctors() lo borra, así que el usuario nunca lo ve.
-      // Cuando se corrija, descomentar esta línea:
-      // expect(state.globalErrorMessage()).toBe('Falla de red');
+      expect(state.globalErrorMessage()).toBe('Falla de red');
     });
   });
 
@@ -213,6 +209,20 @@ describe('AppointmentBookingComponent', () => {
       component.onPatientConfirmed();
 
       expect(state.isNewPatient()).toBe(true);
+      expect(state.step()).toBe(2);
+      expect(cita.doctorCalls.length).toBe(1);
+    });
+
+    it('si falla la consulta de citas previas muestra el error y avanza igual', () => {
+      patientAppointments.hasAppointments$ = throwError(
+        () => ({ message: 'Servicio no disponible' }) as AppError
+      );
+      state.patientId.set('p1');
+
+      component.onPatientConfirmed();
+
+      expect(state.isNewPatient()).toBe(false);
+      expect(state.globalErrorMessage()).toBe('Servicio no disponible');
       expect(state.step()).toBe(2);
       expect(cita.doctorCalls.length).toBe(1);
     });
