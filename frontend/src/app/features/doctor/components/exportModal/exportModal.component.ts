@@ -32,6 +32,7 @@ import { AppointmentExportRequest } from '../../../../shared/models/dtos/Appoint
 import { AppointmentsPatient } from '../../../../shared/models/dtos/appointments.dto';
 import { ExportColumnBackend } from '../../../../shared/models/types/ExportColumnBackend.type';
 import { ExportFormatBackend } from '../../../../shared/models/types/ExportFormatBackend.type';
+import { toIsoDateString } from '../../../../shared/helpers/transformDateLocal';
 
 // ── Tipos ─────────────────────────────────────────────────────────────────────
 export type ExportColumnKey =
@@ -339,7 +340,7 @@ export class ExportModalComponent {
 
     const payload = this.buildPayload();
     const fmt = this.exportFormat();
-    const today = new Date().toISOString().split('T')[0];
+    const today = toIsoDateString(new Date());
 
     this.schedulerService.exportAppointments(payload).subscribe({
       next: (blob) => {
