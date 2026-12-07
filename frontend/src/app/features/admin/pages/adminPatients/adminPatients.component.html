@@ -50,7 +50,11 @@
             ></app-pagination>
           </div>
 
-          @if (results().length === 0 && !loading()) {
+          @if (searchError() && !loading()) {
+            <p class="text-red-600 text-sm py-6 text-center">
+              {{ searchError() }}
+            </p>
+          } @else if (results().length === 0 && !loading()) {
             <p class="text-gray-400 text-sm py-6 text-center">
               No se encontraron pacientes.
             </p>
