@@ -488,6 +488,14 @@ export class RegisterComponent implements OnInit {
       });
   }
 
+  /** Para quien ya tiene la cuenta completa: inicia sesión con su documento. */
+  goToLogin(): void {
+    this.keycloak.login({
+      loginHint: this.documentNumber(),
+      redirectUri: window.location.origin + '/paciente',
+    });
+  }
+
   private onSuccess(): void {
     this.isLoading.set(false);
     this.keycloak.login({
