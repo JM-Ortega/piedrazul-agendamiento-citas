@@ -274,7 +274,7 @@ export class AdminConfigComponent implements OnInit {
 
       const ds = form.daySchedules?.[day];
       const startTime = this.toTimeBackend(
-        ds?.startTime ?? form.startTime ?? '05:00'
+        ds?.startTime ?? form.startTime ?? '06:00'
       );
       const endTime = this.toTimeBackend(
         ds?.endTime ?? form.endTime ?? '12:00'
@@ -290,8 +290,10 @@ export class AdminConfigComponent implements OnInit {
       return;
     }
 
+    this.savingDoctorId.set(form.id);
     forkJoin(calls).subscribe({
       next: () => {
+        this.savingDoctorId.set(null);
         this.reloadDoctor(form.id, form);
         this.savedId.set(form.id);
         this.editingId.set(null);
@@ -299,6 +301,7 @@ export class AdminConfigComponent implements OnInit {
         this.showToast('success', 'Configuración guardada correctamente.');
       },
       error: (err: AppError) => {
+        this.savingDoctorId.set(null);
         this.errorGuardado.set(err.message);
         this.showErrorModal.set(true);
       },

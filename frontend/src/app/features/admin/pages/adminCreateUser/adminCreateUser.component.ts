@@ -195,10 +195,9 @@ export class AdminCreateUserComponent implements OnInit {
         this.cdr.markForCheck();
       },
       error: (err: AppError) => {
-        this.isSubmitting = false;
-        this.submitError = err.message;
+        this.loadErrorSpecialties = err.message;
+        this.loadingSpecialties = false;
         this.cdr.markForCheck();
-        scrollToElementById('submit-error-banner');
       },
     });
     this.loadingDocumentTypes = true;
