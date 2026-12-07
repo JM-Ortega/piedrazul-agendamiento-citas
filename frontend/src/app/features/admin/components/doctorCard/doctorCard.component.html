@@ -8,7 +8,7 @@
       [class]="doctor().status === false ? 'bg-gray-400' : 'bg-[#215c98]'"
     >
       {{ doctor().name.split(' ').slice(-2)[0][0]
-      }}{{ doctor().name.split(' ').slice(-2)[1][0] }}
+      }}{{ doctor().name.split(' ').slice(-2)[1]?.[0] }}
     </div>
     <div>
       <p class="text-[#163c63] text-base font-semibold flex items-center gap-2">

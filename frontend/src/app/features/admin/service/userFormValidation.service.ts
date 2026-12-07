@@ -4,6 +4,14 @@ import { timeToMinutes } from '../../../shared/helpers/timeUtils';
 import { FormErrors } from '../models/interfaces/FormErrors';
 import { UserForm } from '../models/interfaces/UserForm';
 
+/**
+ * Mismas reglas que `CreateSystemUserRequest` del backend para nombre y apellido:
+ * `@Size(max = 60)` y `@Pattern(regexp = "^[\\p{L} '-]{2,60}$*")`. El `$*` final de
+ * Java no se puede escribir en JavaScript con el flag `u` y equivale a `$`.
+ */
+const NAME_MAX_LENGTH = 60;
+const NAME_PATTERN = /^[\p{L} '-]{2,60}$/u;
+
 @Injectable({ providedIn: 'root' })
 export class UserFormValidationService {
   readonly FIELD_ORDER: (keyof FormErrors)[] = [
@@ -21,6 +29,7 @@ export class UserFormValidationService {
     'startTime',
     'endTime',
     'interval',
+    'bookingWindowWeeks',
     'workDays',
   ];
 
@@ -37,6 +46,7 @@ export class UserFormValidationService {
     startTime: 'startTime',
     endTime: 'endTime',
     interval: 'interval',
+    bookingWindowWeeks: 'bookingWindowWeeks',
   };
 
   readonly SCHEDULE_GROUP_FIELDS: (keyof FormErrors)[] = [
@@ -82,12 +92,12 @@ export class UserFormValidationService {
       case 'firstName':
         if (!form.firstName.trim()) return 'El nombre es obligatorio.';
         if (form.firstName.trim().length < 2) return 'Mínimo 2 caracteres.';
-        return undefined;
+        return this.validateNameRules(form.firstName.trim());
 
       case 'lastName':
         if (!form.lastName.trim()) return 'El apellido es obligatorio.';
         if (form.lastName.trim().length < 2) return 'Mínimo 2 caracteres.';
-        return undefined;
+        return this.validateNameRules(form.lastName.trim());
 
       case 'roles':
         return selectedRolesLength === 0
@@ -183,6 +193,15 @@ export class UserFormValidationService {
       default:
         return undefined;
     }
+  }
+
+  /** Máximo de caracteres y caracteres permitidos en nombre y apellido, como el backend. */
+  private validateNameRules(value: string): string | undefined {
+    if (value.length > NAME_MAX_LENGTH)
+      return `Máximo ${NAME_MAX_LENGTH} caracteres.`;
+    if (!NAME_PATTERN.test(value))
+      return "Solo se permiten letras, espacios, apóstrofes (') y guiones (-).";
+    return undefined;
   }
 
   validateAll(
