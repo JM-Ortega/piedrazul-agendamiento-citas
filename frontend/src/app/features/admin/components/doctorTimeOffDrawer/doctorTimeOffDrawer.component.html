@@ -482,7 +482,7 @@
     <span message>
       @if (pendingRemoval(); as pending) {
         @if (pending.mode === 'trim') {
-          El descanso terminará ayer, <strong>{{ yesterdayLabel() }}</strong
+          El receso terminará ayer, <strong>{{ yesterdayLabel() }}</strong
           >. Desde hoy se podrán agendar citas con {{ doctor().name }}. Los
           {{ pending.item.takenDays }} días ya tomados quedan en el historial.
         } @else {

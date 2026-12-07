@@ -84,7 +84,11 @@
     <div class="space-y-4" [class.hidden]="activeView() !== 'horarios'">
       <!-- Error de carga -->
       @if (errorCarga()) {
-        ...
+        <div
+          class="bg-red-50 border border-red-200 text-red-700 rounded-xl p-3 text-sm"
+        >
+          ⚠️ {{ errorCarga() }}
+        </div>
       }
 
       <!-- Lista de doctores -->

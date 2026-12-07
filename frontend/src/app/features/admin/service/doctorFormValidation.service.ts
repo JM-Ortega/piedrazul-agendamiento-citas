@@ -44,6 +44,7 @@ export class DoctorFormValidationService {
     if (!laborEnd) return '';
 
     const today = new Date();
+    today.setHours(0, 0, 0, 0);
     const limitDate = new Date(today);
     limitDate.setDate(limitDate.getDate() + bookingWindowWeeks * 7);
 

@@ -225,8 +225,12 @@ export class AdminDoctorsComponent implements OnInit {
         this.handleCancel();
       },
       error: (err: AppError) => {
+        this.savingDoctorId.set(null);
+        // Alguna llamada pudo aplicarse antes del error: se recarga la página
+        // actual para reflejar lo que quedó en el backend. El error se asigna
+        // después porque loadDoctors limpia errorCarga al empezar.
+        this.loadDoctors(this.pagination()?.pageNumber ?? 0);
         this.errorCarga.set(err.message);
-        this.loading.set(false);
       },
     });
   }

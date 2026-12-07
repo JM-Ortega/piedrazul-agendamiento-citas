@@ -100,13 +100,13 @@ export class DoctorCardComponent {
     const [, sm, sd] = timeOff.startDate.split('-');
     const [, em, ed] = timeOff.endDate.split('-');
     const endText = `${ed} ${getMonthShort(timeOff.endDate)}`;
-    if (timeOff.status === 'EN_CURSO') return `En descanso hasta el ${endText}`;
+    if (timeOff.status === 'EN_CURSO') return `En receso hasta el ${endText}`;
     if (timeOff.startDate === timeOff.endDate) {
-      return `Descanso programado: ${endText}`;
+      return `Receso programado: ${endText}`;
     }
     const startText =
       sm === em ? sd : `${sd} ${getMonthShort(timeOff.startDate)}`;
-    return `Descanso programado: ${startText} – ${endText}`;
+    return `Receso programado: ${startText} – ${endText}`;
   }
 
   // ── Horario ───────────────────────────────────────────────────────────────

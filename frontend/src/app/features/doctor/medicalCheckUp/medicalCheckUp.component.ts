@@ -275,7 +275,12 @@ export class DoctorMedicalHistoryComponent
   /** Actualiza la observación de un control médico ya existente. */
   private saveEditedObservation(): void {
     const idCheckUp = this.editingRecordId();
-    if (!idCheckUp) return;
+    if (!idCheckUp) {
+      this.saveError.set(
+        'No se puede guardar: no hay un control médico de hoy para editar.'
+      );
+      return;
+    }
 
     this.saveError.set('');
     this.isSaving.set(true);
@@ -308,7 +313,14 @@ export class DoctorMedicalHistoryComponent
   private saveUnscheduledAttendance(): void {
     const p = this.patient();
     const specialty = this.unscheduledSpecialty();
-    if (!p || !specialty) return;
+    if (!p || !specialty) {
+      this.saveError.set(
+        !p
+          ? 'No se puede guardar: no hay un paciente cargado.'
+          : 'No se puede guardar: falta el tipo de atención. Vuelva a la atención sin cita y elíjalo.'
+      );
+      return;
+    }
 
     const request: UnscheduledAttention = {
       documentType: p.identificationType,

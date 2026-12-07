@@ -169,10 +169,10 @@ export class UnscheduledPatientRegisterComponent implements OnInit {
         this.isSaving.set(false);
         this.advance.emit();
       },
-      error: (err) => {
+      error: (err: AppError) => {
         this.isSaving.set(false);
         this.saveError.set(
-          err?.error?.message || 'Ocurrió un error al guardar la atención'
+          err.message || 'Ocurrió un error al guardar la atención'
         );
       },
     });

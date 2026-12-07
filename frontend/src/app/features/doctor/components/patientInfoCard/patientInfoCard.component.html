@@ -102,7 +102,11 @@
             Edad
           </p>
           <p class="text-gray-800 text-sm md:text-sm font-semibold">
-            {{ patientAge() }} años
+            @if (patientAge() !== null) {
+              {{ patientAge() }} años
+            } @else {
+              No registra
+            }
           </p>
         </div>
         <div>
