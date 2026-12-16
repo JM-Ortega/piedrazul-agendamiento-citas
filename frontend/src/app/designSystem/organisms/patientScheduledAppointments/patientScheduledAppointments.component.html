@@ -1,0 +1,62 @@
+<div class="mt-5">
+  <h4 class="text-green-800 font-semibold mb-2 flex items-center gap-2">
+    <svg lucideCalendar [size]="18"></svg>
+    Citas agendadas
+    @if (view().total > 0) {
+      <span
+        class="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-700"
+      >
+        {{ view().total }}
+      </span>
+    }
+  </h4>
+
+  @if (view().loading) {
+    <p
+      class="rounded-xl border border-green-200 bg-white p-4 text-center text-sm text-gray-500"
+    >
+      Cargando citas...
+    </p>
+  } @else if (view().error) {
+    <p
+      class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+    >
+      ⚠️ {{ view().error }}
+    </p>
+  } @else {
+    <!-- Móvil: fecha y hora arriba, médico debajo. Desde sm: una sola fila. -->
+    <ul
+      class="divide-y divide-gray-100 rounded-xl border border-green-200 bg-white text-sm font-medium text-gray-700"
+    >
+      @for (apt of view().appointments; track apt.idAppointment) {
+        <li
+          class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[2fr_1fr_2fr] sm:items-center"
+        >
+          <span>{{ formatLongDateEs(apt.date) }}</span>
+          <span class="flex items-center gap-1.5">
+            <svg lucideClock [size]="15" class="shrink-0 text-blue-500"></svg>
+            {{ apt.startTime.slice(0, 5) }}
+          </span>
+          <span class="col-span-2 flex items-center gap-1.5 sm:col-span-1">
+            <svg
+              lucideStethoscope
+              [size]="15"
+              class="shrink-0 text-blue-500"
+            ></svg>
+            {{ apt.doctorName || 'Médico no disponible' }}
+          </span>
+        </li>
+      } @empty {
+        <li class="p-4 text-center font-normal text-gray-500">
+          Este paciente no tiene citas agendadas.
+        </li>
+      }
+    </ul>
+    @if (view().total > view().appointments.length) {
+      <p class="mt-2 text-xs text-gray-500">
+        Mostrando las {{ view().appointments.length }} próximas de
+        {{ view().total }} citas agendadas.
+      </p>
+    }
+  }
+</div>
