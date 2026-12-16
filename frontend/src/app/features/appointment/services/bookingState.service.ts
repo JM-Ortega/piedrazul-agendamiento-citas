@@ -7,7 +7,6 @@ import { BookingContext } from '../models/types/bookingContext.type';
 import { toIsoDateString } from '../../../shared/helpers/transformDateLocal';
 import { formatLongDateEs } from '../../../shared/helpers/dateFormat';
 import { SchedulingOrigin } from '../models/types/schedulingOrigin.type';
-import { AppointmentsPatient } from '../../../shared/models/dtos/appointments.dto';
 
 /** Especialidad fija con la que se agenda cuando el contexto es `patient`. */
 export const PATIENT_DEFAULT_SPECIALTY = 'TERAPIA_NEURAL';
@@ -81,10 +80,6 @@ export class BookingStateService {
   foundPatient = signal<Patient | null>(null);
   notFound = signal<boolean>(false);
   patientId = signal<string | null>(null);
-  foundPatientAppointments = signal<AppointmentsPatient[]>([]);
-  foundPatientAppointmentsTotal = signal<number>(0);
-  foundPatientAppointmentsLoading = signal<boolean>(false);
-  foundPatientAppointmentsError = signal<string>('');
 
   lastSearchedDocument = signal<string>('');
   searchQuery = signal<string>('');
@@ -206,17 +201,6 @@ export class BookingStateService {
   );
 
   /**
-   * Limpia las citas agendadas del paciente encontrado y sus estados
-   * de carga y error.
-   */
-  resetFoundPatientAppointments(): void {
-    this.foundPatientAppointments.set([]);
-    this.foundPatientAppointmentsTotal.set(0);
-    this.foundPatientAppointmentsLoading.set(false);
-    this.foundPatientAppointmentsError.set('');
-  }
-
-  /**
    * Convierte una fecha a texto `yyyy-MM-dd` usando la hora local, que es
    * el formato que espera el backend.
    * @param date Fecha a convertir.
@@ -291,8 +275,8 @@ export class BookingStateService {
   }
 
   /**
-   * Limpia todo el estado de la búsqueda de paciente: consulta, sugerencias,
-   * paciente encontrado y sus citas agendadas.
+   * Limpia todo el estado de la búsqueda de paciente: consulta, sugerencias
+   * y paciente encontrado.
    */
   resetSearchState(): void {
     this.searchQuery.set('');
@@ -303,7 +287,6 @@ export class BookingStateService {
     this.notFound.set(false);
     this.patientId.set(null);
     this.lastSearchedDocument.set('');
-    this.resetFoundPatientAppointments();
   }
 
   /** Limpia toda la selección de médico/especialidad/horario (usado al volver a buscar paciente). */
