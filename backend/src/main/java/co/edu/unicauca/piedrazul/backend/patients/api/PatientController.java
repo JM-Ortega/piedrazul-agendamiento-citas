@@ -59,7 +59,7 @@ public class PatientController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('SCHEDULER', 'ADMIN')")
     @Operation(summary = "Registrar un paciente",
             description = "Crea un paciente sin cuenta de acceso. Lo hace el administrador. El documento no puede estar registrado.")
     @ApiResponses({
