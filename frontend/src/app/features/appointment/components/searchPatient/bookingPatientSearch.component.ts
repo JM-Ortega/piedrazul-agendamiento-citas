@@ -7,21 +7,14 @@ import {
   OnInit,
 } from '@angular/core';
 import { ButtonComponent } from '../../../../designSystem/atoms/button/button.component';
-import { LucideCheckCircle } from '@lucide/angular';
+import { PatientSummaryCardComponent } from '../../../../designSystem/molecules/patientSummaryCard/patientSummaryCard.component';
+import { PatientDocumentSearchComponent } from '../../../../designSystem/organisms/patientDocumentSearch/patientDocumentSearch.component';
 import { PatientScheduledAppointmentsComponent } from '../../../../designSystem/organisms/patientScheduledAppointments/patientScheduledAppointments.component';
-import { SearchSuggestionsComponent } from '../../../../designSystem/organisms/searchSuggestions/searchSuggestions.component';
 import { Patient } from '../../../../shared/models/interfaces/patient.model';
-import { FormatoPipe } from '../../../../shared/pipes/formatoPipe';
-import { PatientSuggestion } from '../../models/dtos/patientSuggestion.dto';
 import { BookingStateService } from '../../services/bookingState.service';
 import { NuevaCitaService } from '../../services/nuevaCita.service';
-import { formatLongDateEs } from '../../../../shared/helpers/dateFormat';
-import { calcAge } from '../../../../shared/helpers/patientValidation';
 import { scrollToElementById } from '../../../../shared/helpers/scrollToElement';
 
-const MIN_SUGGESTION_CHARS = 3;
-const MIN_DOC_LENGTH = 6;
-const MAX_DOC_LENGTH = 20;
 /** Espacio (px) bajo "Continuar" para que no lo tape el botón flotante de ayuda. */
 const HELP_WIDGET_SPACE = 80;
 
@@ -33,11 +26,10 @@ const HELP_WIDGET_SPACE = 80;
   selector: 'app-booking-patient-search',
   standalone: true,
   imports: [
-    LucideCheckCircle,
-    FormatoPipe,
     ButtonComponent,
     PatientScheduledAppointmentsComponent,
-    SearchSuggestionsComponent,
+    PatientDocumentSearchComponent,
+    PatientSummaryCardComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './bookingPatientSearch.component.html',
@@ -45,15 +37,12 @@ const HELP_WIDGET_SPACE = 80;
 export class BookingPatientSearchComponent implements OnInit {
   protected state = inject(BookingStateService);
   private citaService = inject(NuevaCitaService);
-  formatLongDateEs = formatLongDateEs;
-  calculateAge = calcAge;
 
   readonly continueSectionId = 'booking-patient-continue';
-  readonly minSuggestionChars = MIN_SUGGESTION_CHARS;
-  readonly minDocLength = MIN_DOC_LENGTH;
-  readonly maxDocLength = MAX_DOC_LENGTH;
-  readonly minLengthErrorMessage = `El documento debe tener al menos ${MIN_DOC_LENGTH} caracteres alfanuméricos.`;
 
+  /**
+   * Lleva la página al inicio al entrar a este paso.
+   */
   ngOnInit(): void {
     window.scrollTo(0, 0);
   }
@@ -63,17 +52,29 @@ export class BookingPatientSearchComponent implements OnInit {
   patientConfirmed = output<void>();
   patientMissing = output<void>();
 
+  /**
+   * Busca pacientes cuyo documento empieza por lo escrito en el buscador.
+   *
+   * @param query primeros caracteres del número de documento
+   * @returns Observable con la lista de pacientes sugeridos
+   */
   suggestionsFn = (query: string) =>
     this.citaService.getPatientSuggestionsByDocument(query);
 
+  /**
+   * Busca al paciente por su número de documento exacto.
+   *
+   * @param query número de documento completo
+   * @returns Observable con el paciente; si no existe, emite el error `PATIENT_NOT_FOUND`
+   */
   exactSearchFn = (query: string) =>
     this.citaService.getPatientByDocument(query);
 
-  suggestionToQuery = (s: PatientSuggestion) => s.identification;
-
-  isNotFoundError = (err: { errorCode?: string }) =>
-    err.errorCode === 'PATIENT_NOT_FOUND';
-
+  /**
+   * Guarda el paciente encontrado en el estado del agendamiento.
+   *
+   * @param patient paciente encontrado
+   */
   onFound(patient: Patient): void {
     this.state.foundPatient.set(patient);
     this.state.patientId.set(patient.id);
@@ -81,6 +82,11 @@ export class BookingPatientSearchComponent implements OnInit {
     this.state.lastSearchedDocument.set(patient.identification);
   }
 
+  /**
+   * Prepara el registro de un paciente nuevo con el documento buscado.
+   *
+   * @param identification documento que no está registrado
+   */
   onNotFound(identification: string): void {
     this.state.foundPatient.set(null);
     this.state.notFound.set(true);
@@ -91,7 +97,9 @@ export class BookingPatientSearchComponent implements OnInit {
     this.patientMissing.emit();
   }
 
-  /** Oculta la tarjeta de resultado apenas el usuario vuelve a escribir en el buscador. */
+  /**
+   * Oculta el resultado anterior apenas el usuario vuelve a escribir.
+   */
   onQueryChanged(): void {
     this.state.foundPatient.set(null);
     this.state.patientId.set(null);
@@ -108,6 +116,9 @@ export class BookingPatientSearchComponent implements OnInit {
     });
   }
 
+  /**
+   * Confirma el paciente encontrado para continuar con el agendamiento.
+   */
   confirmPatient(): void {
     this.patientConfirmed.emit();
   }

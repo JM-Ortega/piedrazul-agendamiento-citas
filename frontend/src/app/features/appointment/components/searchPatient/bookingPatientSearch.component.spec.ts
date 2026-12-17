@@ -69,13 +69,6 @@ describe('BookingPatientSearchComponent', () => {
     expect(state.patientId()).toBeNull();
   });
 
-  it('isNotFoundError solo reconoce PATIENT_NOT_FOUND', () => {
-    expect(component.isNotFoundError({ errorCode: 'PATIENT_NOT_FOUND' })).toBe(
-      true
-    );
-    expect(component.isNotFoundError({ errorCode: 'OTRO' })).toBe(false);
-  });
-
   it('confirmPatient emite patientConfirmed', () => {
     let ok = false;
     component.patientConfirmed.subscribe(() => (ok = true));
