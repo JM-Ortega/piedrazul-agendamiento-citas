@@ -25,6 +25,7 @@ class FakeAppService {
   allRoles = signal<string[]>([]);
   firstName = signal('');
   activeRoleLabel = signal('');
+  homeRoute = signal('/');
   hasMultipleRoles = computed(() => this.allRoles().length > 1);
   switchRoleCalls: string[] = [];
   logoutCalls = 0;
@@ -149,7 +150,7 @@ describe('NavbarComponent', () => {
   });
 
   describe('enlaces según el rol activo', () => {
-    it('agendador: citas de hoy, todas las citas y nueva cita', () => {
+    it('agendador: citas de hoy, todas las citas, nueva cita y pacientes', () => {
       app.signIn('SCHEDULER', 'Agendador');
       render();
 
@@ -157,9 +158,20 @@ describe('NavbarComponent', () => {
         '/agendador',
         '/agendador/historial-citas',
         '/agendador/nueva',
+        '/agendador/pacientes',
       ]);
       expect(component.panelTitle()).toBe('Panel de Agendador');
       expect(component.panelSubtitle()).toBe('Piedra Azul Salud');
+    });
+
+    it('agendador: el menú móvil también incluye pacientes', () => {
+      app.signIn('SCHEDULER', 'Agendador');
+      component.menuOpen.set(true);
+      render();
+
+      expect(
+        el().querySelectorAll('a[href="/agendador/pacientes"]').length
+      ).toBe(2);
     });
 
     it('médico: mis citas, todas las citas y pacientes', () => {
@@ -195,6 +207,15 @@ describe('NavbarComponent', () => {
         '/paciente/historial-citas',
         '/paciente/editar-perfil',
       ]);
+    });
+
+    it('el logo lleva a la pantalla principal del rol activo', () => {
+      app.signIn('SCHEDULER', 'Agendador', ['DOCTOR', 'SCHEDULER']);
+      app.homeRoute.set('/agendador');
+      render();
+
+      const logo = el().querySelector('header a')!;
+      expect(logo.getAttribute('href')).toBe('/agendador');
     });
 
     it('solo muestra los enlaces del rol activo aunque tenga varios roles', () => {
@@ -338,9 +359,9 @@ describe('NavbarComponent', () => {
 
   describe('menú móvil', () => {
     const mobileMenu = () =>
-      el().querySelector<HTMLElement>('header > div.md\\:hidden');
+      el().querySelector<HTMLElement>('header > div.lg\\:hidden');
     const toggle = () =>
-      el().querySelector<HTMLButtonElement>('button.md\\:hidden')!;
+      el().querySelector<HTMLButtonElement>('button.lg\\:hidden')!;
 
     it('el botón de menú lo abre y lo cierra', () => {
       app.signIn('DOCTOR', 'Médico');

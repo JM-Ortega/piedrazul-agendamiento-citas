@@ -86,11 +86,12 @@ export class NuevaCitaService {
   }
 
   /**
-   * Registra un paciente nuevo.
-   * @param patient Datos del paciente, sin id.
-   * @returns El id que el backend asignó al paciente creado.
+   * Registra un paciente nuevo, sin cita ni cuenta de acceso.
+   *
+   * @param patient datos del paciente, sin id
+   * @returns Observable con el paciente creado; si el documento ya existe, emite error
    */
-  addPatient(patient: Omit<Patient, 'id'>): Observable<string> {
-    return this.http.post<string>(`${this.apiUrl}/Patient`, patient);
+  addPatient(patient: Omit<Patient, 'id'>): Observable<Patient> {
+    return this.http.post<Patient>(`${this.apiUrl}/patients`, patient);
   }
 }

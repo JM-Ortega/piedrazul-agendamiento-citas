@@ -1,0 +1,63 @@
+<div class="min-h-screen bg-blue-50 py-4 px-3 sm:px-6">
+  <div class="max-w-5xl mx-auto">
+    <app-button
+      variant="plain"
+      extraClass="w-fit"
+      routerLink="/agendador/pacientes"
+    >
+      <svg lucideArrowLeft [size]="18"></svg> Volver a Pacientes
+    </app-button>
+    <h1 class="mt-2 text-[#215c98] text-xl font-bold">Crear Paciente</h1>
+    <p class="text-gray-500 text-sm mb-3">
+      Busque el documento para verificar que el paciente no esté registrado
+    </p>
+
+    <div class="bg-white rounded-2xl shadow-md p-4 sm:p-6">
+      @if (documentToRegister(); as document) {
+        <app-create-patient-form
+          [documentNumber]="document"
+          (goBack)="backToSearch()"
+          (created)="onPatientCreated()"
+          (documentAlreadyExists)="onDocumentAlreadyExists($event)"
+        />
+      } @else {
+        <app-patient-document-search
+          [suggestionsFn]="suggestionsFn"
+          [exactSearchFn]="exactSearchFn"
+          [prefillDocument]="prefillDocument()"
+          (resultFound)="existingPatient.set($event)"
+          (resultNotFound)="documentToRegister.set($event)"
+          (queryChanged)="existingPatient.set(null)"
+        />
+
+        @if (existingPatient(); as patient) {
+          <div
+            role="alert"
+            class="flex items-center gap-3 bg-amber-100 rounded-xl p-3 mt-4"
+          >
+            <svg
+              lucideAlertTriangle
+              [size]="20"
+              class="shrink-0 text-amber-600"
+            ></svg>
+            <div>
+              <p class="font-bold text-amber-900">
+                Este paciente ya existe en el sistema
+              </p>
+              <p class="text-amber-700 text-sm">
+                No es posible crearlo de nuevo. Verifique sus datos o busque
+                otro documento.
+              </p>
+            </div>
+          </div>
+          <app-patient-summary-card class="mt-4" [patient]="patient" />
+        }
+      }
+    </div>
+  </div>
+</div>
+
+<app-toast
+  [message]="successMessage()"
+  [type]="successMessage() ? 'success' : null"
+></app-toast>

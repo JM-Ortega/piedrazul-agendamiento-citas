@@ -112,6 +112,24 @@ describe('NuevaCitaService', () => {
     req.flush(null);
   });
 
+  it('addPatient hace POST a /patients con los datos del paciente', () => {
+    const body = {
+      identificationType: 'CEDULA' as const,
+      identification: '123456',
+      firstName: 'Ana',
+      lastName: 'Ruiz',
+      phone: '3001234567',
+      sex: 'FEMENINO' as const,
+      birthDate: '1990-01-01',
+    };
+    service.addPatient(body).subscribe();
+
+    const req = httpMock.expectOne(`${api}/patients`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(body);
+    req.flush({ id: 'p1', ...body });
+  });
+
   it('propaga el error cuando el backend responde 404', () => {
     let status = 0;
     service.getPatientByDocument('000000').subscribe({
