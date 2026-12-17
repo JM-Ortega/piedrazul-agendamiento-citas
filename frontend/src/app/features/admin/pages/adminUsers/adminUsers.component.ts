@@ -15,7 +15,7 @@ import {
   LucideUserPlus,
   LucideUsers,
 } from '@lucide/angular';
-import { ButtonComponent } from '../../../../designSystem/atoms/button/button.component';
+import { PageBannerComponent } from '../../../../designSystem/molecules/pageBanner/pageBanner.component';
 import { PaginationComponent } from '../../../../designSystem/molecules/pagination/pagination.component';
 import {
   SortControlComponent,
@@ -49,7 +49,7 @@ interface UserStyle {
     LucideStethoscope,
     LucideUserPlus,
     LucideUsers,
-    ButtonComponent,
+    PageBannerComponent,
     PaginationComponent,
     SortControlComponent,
   ],

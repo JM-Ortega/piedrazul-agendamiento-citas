@@ -1,0 +1,22 @@
+<div
+  class="bg-linear-to-r from-[#163c63] to-[#215c98] text-white rounded-xl px-7 py-5 shadow-md"
+>
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold flex items-center gap-3">
+        <ng-content select="[icon]"></ng-content>
+        {{ heading() }}
+      </h1>
+      <p class="text-[#a7c9ec] text-base mt-1.5">{{ description() }}</p>
+    </div>
+    <app-button
+      variant="secondary"
+      class="shrink-0"
+      extraClass="!border-0 !bg-white hover:!bg-[#d9e9f8] !text-[#215c98] !px-5 !py-2.5 !rounded-lg !text-base"
+      (buttonClick)="action.emit()"
+    >
+      <ng-content select="[actionIcon]"></ng-content>
+      {{ actionLabel() }}
+    </app-button>
+  </div>
+</div>
