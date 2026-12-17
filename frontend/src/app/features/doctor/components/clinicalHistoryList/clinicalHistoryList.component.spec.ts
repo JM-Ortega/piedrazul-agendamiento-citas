@@ -7,12 +7,14 @@ import { PaginationComponent } from '../../../../designSystem/molecules/paginati
 const RECORDS: MedicalRecord[] = [
   {
     idClinicalHistory: 'c1',
+    appointmentId: 'a1',
     attendedAt: '2026-11-02',
     doctorName: 'Dra. Ana Ruiz',
     description: 'Control médico de seguimiento sin novedades.',
   },
   {
     idClinicalHistory: 'c2',
+    appointmentId: 'a2',
     attendedAt: '2026-10-05',
     doctorName: 'Dr. Luis Paz',
     description: 'Primer control médico.',
