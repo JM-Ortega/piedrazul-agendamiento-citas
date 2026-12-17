@@ -30,6 +30,7 @@
       <!-- Info paciente -->
       <app-patient-info-card
         [patient]="patient()!"
+        [expanded]="true"
         (saved)="onPatientSaved($event)"
       ></app-patient-info-card>
       <!-- Layout de dos columnas -->
