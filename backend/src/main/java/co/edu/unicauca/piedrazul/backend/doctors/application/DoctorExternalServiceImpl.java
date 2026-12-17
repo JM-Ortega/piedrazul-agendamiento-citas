@@ -96,6 +96,26 @@ public class DoctorExternalServiceImpl implements DoctorExternalService {
     }
 
     @Override
+    public Map<UUID, String> getDoctorFirstNames(Collection<UUID> doctorIds) {
+        if (doctorIds == null || doctorIds.isEmpty()) {
+            return Map.of();
+        }
+        Set<UUID> ids = doctorIds.stream().filter(Objects::nonNull).collect(Collectors.toSet());
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+
+        Map<UUID, String> firstNames = new HashMap<>();
+        personExternalService.findByIds(ids).forEach((id, person) -> {
+            String firstName = person != null && person.firstName() != null ? person.firstName().trim() : "";
+            if (!firstName.isEmpty()) {
+                firstNames.put(id, firstName);
+            }
+        });
+        return firstNames;
+    }
+
+    @Override
     public Map<UUID, List<SpecialtyCode>> findSpecialtiesByPersonIds(Collection<UUID> personIds){
 
         List<DoctorSpecialtyProjection> projections = doctorRepository.findSpecialtiesByPersonIds(personIds);

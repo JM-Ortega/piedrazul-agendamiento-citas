@@ -129,6 +129,7 @@ public class AppointmentExternalServiceImpl implements AppointmentExternalServic
                 .map(a -> {
                     PatientInfo patient = patientsById.get(a.getIdPatient());
                     return new SchedulerAppointmentSummary(
+                            a.getIdDoctor(),
                             doctorNamesById.get(a.getIdDoctor()),
                             patient.getFirstName() + " " + patient.getLastName(),
                             a.getStartTime().getTime());
