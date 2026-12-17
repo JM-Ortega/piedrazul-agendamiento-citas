@@ -13,6 +13,8 @@ import java.util.UUID;
 @Table(name = "clinical_history")
 public class MedicalCheckup {
 
+    public static final String DEFAULT_DESCRIPTION = "Sin observación";
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false, updatable = false)
@@ -38,13 +40,15 @@ public class MedicalCheckup {
         this.idAppointment = idAppointment;
         this.attendedAt = attendedAt;
         this.doctor_name = doctor_name;
-        this.description = description;
+        this.description = descriptionOrDefault(description);
     }
 
     public void updateDescription(String description) {
-        if (description == null || description.isBlank()) {
-            throw new IllegalArgumentException("La descripción no puede estar vacía");
-        }
-        this.description = description;
+        this.description = descriptionOrDefault(description);
+    }
+
+    // Toda atención queda con una observación; si el médico no escribe nada se guarda el texto por defecto
+    private static String descriptionOrDefault(String description) {
+        return (description == null || description.isBlank()) ? DEFAULT_DESCRIPTION : description;
     }
 }
