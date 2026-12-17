@@ -30,7 +30,7 @@ public class ExcelExporter {
                 Row titulo = sheet.createRow(0);
                 Cell tituloCell = titulo.createCell(0);
                 tituloCell.setCellValue(
-                        "Dr(a). " + report.doctorFullName()
+                        "Dr(a). " + report.doctorName()
                                 + "  |  Total citas: " + report.total()
                                 + "  |  Fecha: " + report.date()
                 );

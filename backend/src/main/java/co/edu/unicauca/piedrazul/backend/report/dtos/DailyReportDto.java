@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public record DailyReportDto(
         UUID idDoctor,
-        String doctorFullName,
+        String doctorName,
         LocalDate date,
         List<AppointmentReportRow> rows
 ) {

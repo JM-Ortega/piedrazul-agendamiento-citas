@@ -42,7 +42,7 @@ public class PdfExporter {
             doc.add(titulo);
 
             Paragraph subtitulo = new Paragraph(
-                    "Dr(a). " + report.doctorFullName()
+                    "Dr(a). " + report.doctorName()
                             + "   |   Fecha: " + report.date()
                             + "   |   Total citas: " + report.total(),
                     fuenteSubtitulo
