@@ -71,13 +71,14 @@ class RegisterUnscheduledAttentionUseCaseImplTest {
     }
 
     @Test
-    void shouldRegisterAppointmentWithoutClinicalHistoryWhenCheckupIsBlank() {
+    void shouldRegisterClinicalHistoryEvenWhenCheckupIsBlank() {
         UUID idDoctor = UUID.randomUUID();
         UUID idPatient = UUID.randomUUID();
         PatientSchedulingContext context = manualContext();
         when(manualPatientResolutionStrategy.resolve(context))
                 .thenReturn(new ResolvedPatient(idPatient, patientInfo()));
         stubSaveAssigningId();
+        when(doctorConfigConsultPort.getDoctorName(idDoctor)).thenReturn("Dra. Prueba");
 
         UUID appointmentId = useCase.register(idDoctor, context, SpecialtyCode.FISIOTERAPIA, "   ");
 
@@ -86,7 +87,9 @@ class RegisterUnscheduledAttentionUseCaseImplTest {
         assertThat(captor.getValue().getIdDoctor()).isEqualTo(idDoctor);
         assertThat(captor.getValue().getIdPatient()).isEqualTo(idPatient);
         assertThat(appointmentId).isNotNull();
-        verifyNoInteractions(clinicalHistoryPort);
+        // El texto por defecto lo pone el módulo de controles médicos
+        verify(clinicalHistoryPort).registerClinicalHistory(
+                appointmentId, idPatient, "Dra. Prueba", "   ", LocalDate.now());
     }
 
     @Test

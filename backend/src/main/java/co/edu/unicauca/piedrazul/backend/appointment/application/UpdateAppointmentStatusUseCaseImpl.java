@@ -34,11 +34,8 @@ public class UpdateAppointmentStatusUseCaseImpl implements UpdateAppointmentStat
         // Guardar la cita actualizada
         appointmentRepository.save(appointment);
 
-        if(clinicalHistoryDescription != null && !clinicalHistoryDescription.isBlank()){
-            String doctorName = doctorConfigConsultPort.getDoctorName(appointment.getIdDoctor());
-            clinicalHistoryPort.registerClinicalHistory(appointment.getIdAppointment(), appointment.getIdPatient(), doctorName, clinicalHistoryDescription, LocalDate.now());
-
-        }
+        String doctorName = doctorConfigConsultPort.getDoctorName(appointment.getIdDoctor());
+        clinicalHistoryPort.registerClinicalHistory(appointment.getIdAppointment(), appointment.getIdPatient(), doctorName, clinicalHistoryDescription, LocalDate.now());
     }
 
     @Override
