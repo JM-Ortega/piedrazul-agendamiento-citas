@@ -1,13 +1,12 @@
 /**
- * Hace scroll animado (manual, no scroll nativo) hacia un elemento por id,
- * dejándolo justo debajo de un header sticky (`align: 'start'`) o pegado al
- * borde inferior de la pantalla (`align: 'end'`, útil para botones de acción
- * que quedan al final del contenido).
+ * Hace scroll animado hasta un elemento de la página. Espera a que el diseño
+ * se estabilice y, si el elemento ya está completamente visible, no hace nada.
  *
- * Resuelve tres problemas del scroll nativo `smooth` en este proyecto:
- *
- * También evita trabajo innecesario: si el elemento ya está completamente
- * visible debajo del header, no anima nada.
+ * @param elementId id del elemento al que se quiere llegar
+ * @param options.offset espacio en px que se deja respecto al borde (por defecto 12)
+ * @param options.stickyHeaderSelector selector del encabezado fijo (por defecto 'header')
+ * @param options.duration duración de la animación en ms (por defecto 400)
+ * @param options.align 'start' deja el elemento debajo del encabezado; 'end', en la parte inferior de la pantalla (por defecto 'start')
  */
 export function scrollToElementById(
   elementId: string,

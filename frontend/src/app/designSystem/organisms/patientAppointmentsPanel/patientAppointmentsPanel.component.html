@@ -1,0 +1,16 @@
+@if (error()) {
+  <div
+    animate.enter="animate-fade-in"
+    role="alert"
+    class="bg-red-50 border border-red-300 text-red-700 px-4 py-3 rounded-xl flex items-center gap-2"
+  >
+    <svg lucideTriangleAlert [size]="18" class="shrink-0"></svg>
+    <span>{{ error() }}</span>
+  </div>
+}
+<app-patient-appointments-table
+  [appointments]="appointments()"
+  [pagination]="pagination()"
+  [loading]="isLoading()"
+  (pageChange)="onPageChange($event)"
+></app-patient-appointments-table>

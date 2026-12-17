@@ -26,7 +26,7 @@ import { PatientQuickResult } from '../../../../shared/models/dtos/patientQuickR
 import { AppError } from '../../../../shared/models/interfaces/apiError.model';
 import { Patient } from '../../../../shared/models/interfaces/patient.model';
 import { FormatoPipe } from '../../../../shared/pipes/formatoPipe';
-import { PatientInfoCardComponent } from '../../../doctor/components/patientInfoCard/patientInfoCard.component';
+import { PatientInfoCardComponent } from '../../../../designSystem/organisms/patientInfoCard/patientInfoCard.component';
 import { SchedulerExportModalComponent } from '../../components/exportModal/exportModal.component';
 import { FiltersPanelComponent } from '../../components/filtersPanel/filtersPanel.component';
 import { AppointmentTableComponent } from '../../components/table/table.component';

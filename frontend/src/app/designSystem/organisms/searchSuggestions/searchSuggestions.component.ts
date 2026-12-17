@@ -80,6 +80,8 @@ export class SearchSuggestionsComponent<TSuggestion, TResult> {
   inputWarning = signal('');
 
   private warnTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Evita que sugerencias tardías tapen el resultado de una búsqueda exacta. */
+  private ignoreSuggestions = false;
   private readonly searchInput$ = new Subject<string>();
 
   constructor() {
@@ -110,11 +112,18 @@ export class SearchSuggestionsComponent<TSuggestion, TResult> {
       )
       .subscribe((suggestions) => {
         this.searchLoading.set(false);
+        if (this.ignoreSuggestions) return;
         this.searchSuggestions.set(suggestions);
         this.showSuggestions.set(suggestions.length > 0);
       });
   }
 
+  /**
+   * Procesa lo que se escribe: quita los caracteres no permitidos, limita la
+   * longitud y pide sugerencias.
+   *
+   * @param event evento `input` del campo de búsqueda
+   */
   handleInput(event: Event): void {
     const el = event.target as HTMLInputElement;
     const raw = el.value;
@@ -129,6 +138,7 @@ export class SearchSuggestionsComponent<TSuggestion, TResult> {
       this.flashWarning(`Solo se permiten máximo ${this.maxLength} caracteres`);
     }
     this.searchQuery.set(clean);
+    this.ignoreSuggestions = false;
     this.searchError.set('');
     this.queryChanged.emit(clean);
     if (clean.trim().length < this.minSuggestionChars) {
@@ -138,6 +148,10 @@ export class SearchSuggestionsComponent<TSuggestion, TResult> {
     this.searchInput$.next(clean);
   }
 
+  /**
+   * Busca el texto exacto escrito. Si no alcanza la longitud mínima, muestra un
+   * error y no consulta.
+   */
   onSearchExact(): void {
     const query = this.searchQuery().trim();
     if (query.length < this.minSearchLength) {
@@ -152,6 +166,11 @@ export class SearchSuggestionsComponent<TSuggestion, TResult> {
     this.runExactSearch(query);
   }
 
+  /**
+   * Completa el buscador con la sugerencia elegida y la busca.
+   *
+   * @param suggestion sugerencia seleccionada por el usuario
+   */
   selectSuggestion(suggestion: TSuggestion): void {
     this.showSuggestions.set(false);
     this.searchSuggestions.set([]);
@@ -160,15 +179,29 @@ export class SearchSuggestionsComponent<TSuggestion, TResult> {
     this.runExactSearch(query);
   }
 
+  /**
+   * Cierra la lista de sugerencias con una breve espera, para que alcance a
+   * registrarse el clic sobre una de ellas.
+   */
   closeSuggestions(): void {
     setTimeout(() => this.showSuggestions.set(false), 150);
   }
 
+  /**
+   * Vuelve a mostrar la lista si todavía hay sugerencias cargadas.
+   */
   openSuggestionsIfAny(): void {
     this.showSuggestions.set(this.searchSuggestions().length > 0);
   }
 
+  /**
+   * Ejecuta la búsqueda exacta y emite `resultFound` o `resultNotFound`; los
+   * demás errores se muestran en el buscador.
+   *
+   * @param query texto exacto a buscar
+   */
   private runExactSearch(query: string): void {
+    this.ignoreSuggestions = true;
     this.searchLoading.set(true);
     this.searchError.set('');
     this.globalErrorMessage.set('');
@@ -192,6 +225,11 @@ export class SearchSuggestionsComponent<TSuggestion, TResult> {
     });
   }
 
+  /**
+   * Muestra una advertencia bajo el campo durante 3 segundos.
+   *
+   * @param text mensaje a mostrar
+   */
   private flashWarning(text: string): void {
     this.inputWarning.set(text);
     if (this.warnTimer) clearTimeout(this.warnTimer);

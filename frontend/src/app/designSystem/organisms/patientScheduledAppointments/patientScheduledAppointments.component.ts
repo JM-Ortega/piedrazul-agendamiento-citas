@@ -62,7 +62,13 @@ export class PatientScheduledAppointmentsComponent {
     { initialValue: LOADING_VIEW }
   );
 
-  /** Consulta las citas y emite los estados de carga, resultado o error. */
+  /**
+   * Consulta las próximas citas agendadas y las convierte en el estado que
+   * muestra la vista. Al terminar emite `loaded`.
+   *
+   * @param patientId id del paciente a consultar
+   * @returns Observable con el estado de carga y luego el resultado o el error
+   */
   private loadView(patientId: string) {
     return this.patientAppointmentService
       .getScheduledAppointments(patientId, APPOINTMENTS_LIMIT)

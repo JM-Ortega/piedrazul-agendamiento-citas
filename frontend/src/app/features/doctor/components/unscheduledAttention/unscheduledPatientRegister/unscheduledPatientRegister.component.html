@@ -94,19 +94,9 @@
   </div>
 </div>
 
-<app-confirm-modal
+<app-document-exists-modal
   [visible]="showExistsModal()"
-  title="Este documento ya existe"
-  [message]="
-    'El paciente con el documento ' +
-    existingDocument() +
-    ' ya existe en el sistema. Será redirigido al paso de búsqueda para mostrar su información.'
-  "
-  confirmLabel="Aceptar"
-  cancelLabel="Cancelar"
-  confirmVariant="primary"
+  [documentNumber]="existingDocument()"
   (dismissed)="dismissExistsModal()"
   (confirmed)="confirmExistingDocument()"
->
-  <svg icon lucideAlertCircle [size]="32" class="text-amber-500"></svg>
-</app-confirm-modal>
+/>

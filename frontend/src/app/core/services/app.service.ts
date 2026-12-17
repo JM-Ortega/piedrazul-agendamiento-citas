@@ -14,6 +14,15 @@ import { PatientAppointmentService } from './patient.service';
 import { SchedulerService } from './scheduler.service';
 import { AuditService } from '../../features/audit/service/audit.service';
 
+/** Pantalla principal de cada rol. */
+const ROLE_HOME_ROUTES: Record<string, string> = {
+  ADMIN: '/admin',
+  SCHEDULER: '/agendador',
+  DOCTOR: '/medico',
+  PATIENT: '/paciente',
+  AUDITOR: '/auditor/auditoria',
+};
+
 @Injectable({ providedIn: 'root' })
 export class AppService {
   private keycloak = inject(Keycloak);
@@ -76,6 +85,11 @@ export class AppService {
     return roles[0];
   });
 
+  /** Pantalla principal del rol activo; la página de inicio si no hay sesión. */
+  readonly homeRoute = computed(
+    () => ROLE_HOME_ROUTES[this.currentRole() ?? ''] ?? '/'
+  );
+
   readonly firstName = computed<string>(() => {
     this.keycloakEvent();
     return this.keycloak.tokenParsed?.['given_name'] ?? '';
@@ -96,22 +110,26 @@ export class AppService {
     return this.keycloak.tokenParsed?.['sub'] ?? null;
   });
 
+  /**
+   * Indica si el rol activo es el indicado.
+   *
+   * @param role rol a comparar (ej. 'SCHEDULER')
+   * @returns `true` si coincide con el rol activo
+   */
   hasRole(role: string): boolean {
     return this.currentRole() === role;
   }
 
-  // Cambiar rol activo y navegar a su ruta principal
+  /**
+   * Cambia el rol activo y navega a su pantalla principal. No hace nada si el
+   * usuario no tiene ese rol.
+   *
+   * @param role rol que se quiere activar
+   */
   switchRole(role: string): void {
     if (!this.allRoles().includes(role)) return;
     this._activeRole.set(role);
-    const routeMap: Record<string, string> = {
-      ADMIN: '/admin',
-      SCHEDULER: '/agendador',
-      DOCTOR: '/medico',
-      PATIENT: '/paciente',
-      AUDITOR: '/auditor/auditoria',
-    };
-    this.router.navigate([routeMap[role] ?? '/']);
+    this.router.navigate([ROLE_HOME_ROUTES[role] ?? '/']);
   }
 
   readonly activeRoleLabel = computed<string>(() => {
@@ -125,6 +143,12 @@ export class AppService {
     return this.roleLabelFor(this.currentRole() ?? '');
   });
 
+  /**
+   * Obtiene el nombre legible de un rol.
+   *
+   * @param role rol en el formato del sistema (ej. 'SCHEDULER')
+   * @returns Nombre del rol en español, o '' si no se reconoce
+   */
   roleLabelFor(role: string): string {
     const map: Record<string, string> = {
       ADMIN: 'Administrador',
@@ -156,6 +180,13 @@ export class AppService {
     // 3. Redirección y destrucción de la sesión en el servidor de identidad (Keycloak)
     this.keycloak.logout({ redirectUri: window.location.origin });
   }
+
+  /**
+   * Renueva el token de Keycloak para actualizar los roles del usuario. Si
+   * falla, conserva la sesión actual.
+   *
+   * @returns Promesa que se resuelve al terminar el intento
+   */
   async refreshRoles(): Promise<void> {
     try {
       await this.keycloak.updateToken(-1);

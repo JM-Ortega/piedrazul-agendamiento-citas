@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { PatientAppointmentsTableComponent } from './patientAppointmentsTable.component';
-import { AppointmentsPatient } from '../../../../shared/models/dtos/appointments.dto';
-import { PaginationComponent } from '../../../../designSystem/molecules/pagination/pagination.component';
+import { AppointmentsPatient } from '../../../shared/models/dtos/appointments.dto';
+import { PaginationComponent } from '../../molecules/pagination/pagination.component';
 
 const appointment = (
   idAppointment: string,

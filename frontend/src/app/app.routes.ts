@@ -19,8 +19,10 @@ import { PatientAppointmentHistoryComponent } from './features/patient/patientAp
 import { PatientDashboardComponent } from './features/patient/patientDashboard/patientDashboard.component';
 import { PrivacyPolicyComponent } from './features/legal/privacyPolicy/privacyPolicy.component';
 import { RegisterComponent } from './features/register/register.component';
+import { SchedulerCreatePatientComponent } from './features/scheduler/pages/schedulerCreatePatient/schedulerCreatePatient.component';
 import { SchedulerDashboardComponent } from './features/scheduler/pages/schedulerDashboard/schedulerDashboard.component';
 import { SchedulerHistoryComponent } from './features/scheduler/pages/schedulerHistory/schedulerHistory.component';
+import { SchedulerPatientsComponent } from './features/scheduler/pages/schedulerPatients/schedulerPatients.component';
 import { AuditComponent } from './features/audit/pages/audit/audit.component';
 import { EditProfileComponent } from './features/patient/PatientEditProfile/editProfile.component';
 
@@ -52,6 +54,18 @@ export const routes: Routes = [
     component: NewAppointmentSchedulerComponent,
     canActivate: [AuthGuard],
     data: { role: 'SCHEDULER', helpVideoId: 'HqhKBpcvIdU' },
+  },
+  {
+    path: 'agendador/pacientes',
+    component: SchedulerPatientsComponent,
+    canActivate: [AuthGuard],
+    data: { role: 'SCHEDULER' },
+  },
+  {
+    path: 'agendador/pacientes/crear',
+    component: SchedulerCreatePatientComponent,
+    canActivate: [AuthGuard],
+    data: { role: 'SCHEDULER' },
   },
   {
     path: 'admin',
