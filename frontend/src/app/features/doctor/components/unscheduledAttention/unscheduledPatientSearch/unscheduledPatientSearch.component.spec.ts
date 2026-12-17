@@ -6,6 +6,7 @@ import {
   UnscheduledPatientSearchComponent,
 } from './unscheduledPatientSearch.component';
 import { DoctorService } from '../../../../../core/services/doctor.service';
+import { PatientAppointmentService } from '../../../../../core/services/patient.service';
 import { Patient } from '../../../../../shared/models/interfaces/patient.model';
 import { SearchSuggestionsComponent } from '../../../../../designSystem/organisms/searchSuggestions/searchSuggestions.component';
 import { SelectComponent } from '../../../../../designSystem/atoms/select/select.component';
@@ -39,11 +40,30 @@ class FakeDoctorService {
   }
 }
 
+class FakePatientAppointmentService {
+  patientIds: string[] = [];
+  getScheduledAppointments(patientId: string) {
+    this.patientIds.push(patientId);
+    return of({
+      content: [
+        {
+          idAppointment: 'c1',
+          date: '2026-07-20',
+          startTime: '08:30:00',
+          doctorName: 'Ana Ruiz',
+        },
+      ],
+      totalElements: 1,
+    });
+  }
+}
+
 /** Pruebas del buscador de pacientes para la atención sin cita. */
 describe('UnscheduledPatientSearchComponent', () => {
   let fixture: ComponentFixture<UnscheduledPatientSearchComponent>;
   let component: UnscheduledPatientSearchComponent;
   let doctors: FakeDoctorService;
+  let appointments: FakePatientAppointmentService;
   let found: UnscheduledAttendanceStart[];
   let notFound: string[];
 
@@ -64,9 +84,13 @@ describe('UnscheduledPatientSearchComponent', () => {
 
   beforeEach(() => {
     doctors = new FakeDoctorService();
+    appointments = new FakePatientAppointmentService();
     TestBed.configureTestingModule({
       imports: [UnscheduledPatientSearchComponent],
-      providers: [{ provide: DoctorService, useValue: doctors }],
+      providers: [
+        { provide: DoctorService, useValue: doctors },
+        { provide: PatientAppointmentService, useValue: appointments },
+      ],
     });
     fixture = TestBed.createComponent(UnscheduledPatientSearchComponent);
     component = fixture.componentInstance;
@@ -89,6 +113,16 @@ describe('UnscheduledPatientSearchComponent', () => {
 
     continueButton()!.click();
     expect(found).toEqual([{ patient: PATIENT, specialty: 'TERAPIA_NEURAL' }]);
+  });
+
+  it('muestra las citas agendadas del paciente encontrado', () => {
+    expect(appointments.patientIds).toEqual([]);
+    search();
+    fixture.detectChanges();
+
+    expect(appointments.patientIds).toEqual(['p1']);
+    expect(text()).toContain('Citas agendadas');
+    expect(text()).toContain('Ana Ruiz');
   });
 
   it('continúa con el tipo de atención que elija el médico', () => {

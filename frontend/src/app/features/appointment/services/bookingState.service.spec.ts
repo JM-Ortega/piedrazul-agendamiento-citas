@@ -226,7 +226,6 @@ describe('BookingStateService', () => {
       state.patientId.set('p1');
       state.notFound.set(true);
       state.lastSearchedDocument.set('123456');
-      state.foundPatientAppointmentsTotal.set(3);
 
       state.resetSearchState();
 
@@ -234,7 +233,6 @@ describe('BookingStateService', () => {
       expect(state.patientId()).toBeNull();
       expect(state.notFound()).toBe(false);
       expect(state.lastSearchedDocument()).toBe('');
-      expect(state.foundPatientAppointmentsTotal()).toBe(0);
     });
 
     it('resetDoctorState conserva la especialidad fija solo en patient', () => {
