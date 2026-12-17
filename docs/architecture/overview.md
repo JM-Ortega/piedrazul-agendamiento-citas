@@ -61,10 +61,10 @@ siga en `PROCESSING` y que el número de intentos sea el esperado (cerca de prop
 lee fresco dentro de la transacción. Si la cerca falla, no se invoca ningún proveedor más ni se
 modifican notificación ni schedule.
 
-Por canal: proveedor registrado y restricciones de consola → destinatario (correo vacío, mal
-formado, de dominio `.invalid` o sin forma ASCII segura, con la misma regla que la admisión de
-códigos) y contenido (plantilla,
-marcadores sin resolver) → intento `PROCESSING` confirmado → vigencia del código con reloj fresco y,
+Por canal: proveedor registrado y restricciones de consola → destinatario (en el correo de un
+recordatorio, primero el que tiene hoy la ficha del paciente; correo vacío, mal formado, de dominio
+`.invalid` o sin forma ASCII segura, con la misma regla que la admisión de códigos) y contenido
+(plantilla, marcadores sin resolver) → intento `PROCESSING` confirmado → vigencia del código con reloj fresco y,
 en los recordatorios, estado confirmado de la cita → proveedor, fuera de toda transacción → intento,
 notificación y schedule escritos juntos. Un fallo local nunca llega al proveedor ni a su circuit
 breaker. Puede ocurrir antes de abrir un intento en curso (un destinatario o contenido inválido queda
@@ -163,7 +163,7 @@ conexión y el despachador lo trata como `RETRYABLE` (`CIRCUIT_OPEN`).
 SES no admite SMTPUTF8: la parte local debe ser ASCII. Un dominio internacionalizado se envía en su
 forma `xn--` si la conversión conserva el dominio escrito; si lo cambiaría (`ß`, `ς`, caracteres de
 compatibilidad o invisibles), el correo no es utilizable. La regla (`RecipientEmailPolicy`) es la
-misma en la admisión de códigos y en el despacho, y el valor guardado no cambia. Los valores
+misma en la admisión de códigos y en el despacho, y no modifica el valor que valida. Los valores
 interpolados en el HTML del correo se escapan, y el proveedor no escribe en el log; los niveles
 detallados de Jakarta Mail y Angus, que escriben protocolo y direcciones, quedan fijados en `WARN`.
 
@@ -183,6 +183,25 @@ otro. Esa regla solo se aplica al programar: un recordatorio ya pendiente no tie
 entrega, y tras una caída o un retraso del procesamiento puede despacharse después de su hora si la
 cita sigue elegible. `AppointmentScheduledEvent` se conserva para el recordatorio y la auditoría. Una
 cita no se reprograma sobre sí misma: se cancela y se crea otra, con su propio recordatorio.
+
+**Correo del recordatorio.** Solo `APPOINTMENT_REMINDER_2_DAYS`, y solo por el canal EMAIL, usa el
+correo vigente: entre agendar y recordar la ficha pudo corregirse, y el despacho ocurre días después
+de encolar. Los demás tipos conservan el destinatario guardado (los avisos de cancelación y
+reagendamiento se envían de inmediato; el código de un solo uso queda atado al destinatario que se
+verificó). El correo se lee a través de `appointment::eligibility`
+(`AppointmentPatientContact.currentEmail`): la cita da su paciente y el módulo de pacientes la ficha,
+en una lectura fuera de toda transacción, sin caché, de lo confirmado. Se resuelve en cada intento
+por correo, antes de validar el destinatario y de abrir el intento `PROCESSING`. Si es distinto del
+guardado, se escribe en la misma transacción que ese intento (o que su rechazo local), así que
+`recipient_email` es el correo del último intento y es el mismo que recibe el proveedor; si la
+escritura se rechaza o falla, no queda ningún cambio parcial. No hay regreso a la dirección
+antigua: una ficha sin correo, con un correo no utilizable o sin paciente cierra el intento como rechazo
+local (`RECIPIENT_EMAIL_MISSING` o `_INVALID`), y un error al leerla se trata como los demás errores
+inesperados antes de invocar al proveedor (cierre `FAILED` sin reintento y sin intento). Los recordatorios ya
+encolados se benefician sin regenerarlos. Límites: es el correo guardado en la ficha, no un correo cuya
+titularidad se haya verificado; puede cambiar entre la lectura y la aceptación del proveedor; el
+destinatario guardado no conserva el historial de correos de intentos anteriores ni el del
+encolado; el nombre, el teléfono y las variables de la plantilla siguen siendo los del encolado.
 
 La cancelación de la cita no modifica el recordatorio ya encolado: el despachador es el único que decide
 su resultado, y consulta el estado confirmado a través de `appointment::eligibility`

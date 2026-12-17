@@ -28,6 +28,14 @@ public enum NotificationType {
     }
 
     /**
+     * Se envía mucho después de generarse, así que la dirección se toma de la ficha del paciente
+     * en el momento del envío y no de la copia guardada al encolar.
+     */
+    public boolean usesCurrentPatientEmail() {
+        return this == APPOINTMENT_REMINDER_2_DAYS;
+    }
+
+    /**
      * Tipos cuyo contenido no debe aparecer en logs ordinarios (p. ej. un código de un solo uso).
      */
     public boolean containsSensitiveContent() {

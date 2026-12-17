@@ -230,6 +230,79 @@ class NotificationDispatchPersistenceIT extends PostgresIntegrationSupport {
         assertThat(attemptRepository.countByNotificationId(notification.getId())).isZero();
     }
 
+    // ── El correo del intento se guarda con el intento, o no se guarda ──
+
+    @Test
+    void refreshedRecipientIsPersistedTogetherWithItsAttemptAndTransition() {
+        Notification notification = seedOtp();
+        ClaimedSchedule claim = claim(notification);
+        store.begin(claim.scheduleId(), 0, Instant.now());
+        NotificationAttempt attempt = processingAttempt(notification, claim);
+
+        assertThat(store.write(DispatchWrite.insert(claim.scheduleId(), 0, attempt, DispatchFinish.CONTINUE, Instant.now())
+                .withRecipientEmail("nuevo@example.test"))).isEqualTo(NotificationDispatchStore.WriteResult.APPLIED);
+
+        assertRow(notification, "PROCESSING", "PROCESSING", "PROCESSING");
+        assertThat(recipientEmail(notification)).isEqualTo("nuevo@example.test");
+
+        // Una escritura posterior sin correo no lo toca.
+        attempt.markAccepted("stub-message", Instant.now());
+        assertThat(store.write(DispatchWrite.resolve(claim.scheduleId(), 1, attempt, DispatchFinish.ACCEPTED,
+                null, Instant.now()))).isEqualTo(NotificationDispatchStore.WriteResult.APPLIED);
+
+        assertRow(notification, "ACCEPTED", "SENT", "ACCEPTED");
+        assertThat(recipientEmail(notification)).isEqualTo("nuevo@example.test");
+    }
+
+    @Test
+    void recipientIsNotUpdatedWhenOwnershipIsLost() {
+        Notification notification = seedOtp();
+        ClaimedSchedule claim = claim(notification);
+        store.begin(claim.scheduleId(), 0, Instant.now());
+        NotificationAttempt attempt = processingAttempt(notification, claim);
+
+        // Otro trabajador ya añadió intentos: la cerca de propiedad rechaza la escritura entera.
+        assertThat(store.write(DispatchWrite.insert(claim.scheduleId(), 5, attempt, DispatchFinish.CONTINUE, Instant.now())
+                .withRecipientEmail("nuevo@example.test"))).isEqualTo(NotificationDispatchStore.WriteResult.OWNERSHIP_LOST);
+
+        assertThat(attemptRepository.countByNotificationId(notification.getId())).isZero();
+        assertThat(recipientEmail(notification)).isEqualTo("sintetico@example.test");
+    }
+
+    @Test
+    void recipientIsNotUpdatedWhenTheScheduleWasClosedByAnotherActor() {
+        Notification notification = seedOtp();
+        ClaimedSchedule claim = claim(notification);
+        store.begin(claim.scheduleId(), 0, Instant.now());
+        jdbc.update("UPDATE piedrazul.notification_schedule SET status = 'CANCELLED' WHERE id = ?", claim.scheduleId());
+        NotificationAttempt attempt = processingAttempt(notification, claim);
+
+        assertThat(store.write(DispatchWrite.insert(claim.scheduleId(), 0, attempt, DispatchFinish.CONTINUE, Instant.now())
+                .withRecipientEmail("nuevo@example.test"))).isEqualTo(NotificationDispatchStore.WriteResult.OWNERSHIP_LOST);
+
+        assertThat(attemptRepository.countByNotificationId(notification.getId())).isZero();
+        assertThat(recipientEmail(notification)).isEqualTo("sintetico@example.test");
+    }
+
+    @Test
+    void aWriteThatFailsMidwayRollsBackTheRecipientWithTheRest() {
+        Notification notification = seedOtp();
+        ClaimedSchedule claim = claim(notification);
+        store.begin(claim.scheduleId(), 0, Instant.now());
+        NotificationAttempt attempt = processingAttempt(notification, claim);
+
+        // El correo y el intento ya se han aplicado dentro de la transacción cuando la transición
+        // falla (reintento sin fecha): nada de eso puede quedar confirmado.
+        assertThatThrownBy(() -> store.write(new DispatchWrite(claim.scheduleId(), 0, attempt, null,
+                DispatchFinish.RETRY, null, Instant.now(), "nuevo@example.test")))
+                .isInstanceOf(NullPointerException.class);
+
+        assertThat(attemptRepository.countByNotificationId(notification.getId())).isZero();
+        assertThat(recipientEmail(notification)).isEqualTo("sintetico@example.test");
+        assertThat(jdbc.queryForObject("SELECT status FROM piedrazul.notification WHERE id = ?",
+                String.class, notification.getId())).isEqualTo("PROCESSING");
+    }
+
     // ── 4: el job de intentos antiguos no reclasifica una aceptación ────
 
     @Test
@@ -270,6 +343,18 @@ class NotificationDispatchPersistenceIT extends PostgresIntegrationSupport {
         return notification;
     }
 
+    private NotificationAttempt processingAttempt(Notification notification, ClaimedSchedule claim) {
+        NotificationAttempt attempt = NotificationAttempt.create(notification.getId(), claim.scheduleId(),
+                NotificationChannel.EMAIL, "stub-email", 1, Instant.now());
+        attempt.markProcessing(Instant.now());
+        return attempt;
+    }
+
+    private String recipientEmail(Notification notification) {
+        return jdbc.queryForObject("SELECT recipient_email FROM piedrazul.notification WHERE id = ?",
+                String.class, notification.getId());
+    }
+
     private ClaimedSchedule claim(Notification notification) {
         List<ClaimedSchedule> claimed = claimService.claimDueSchedules(Instant.now(), 1);
         assertThat(claimed).singleElement();
@@ -288,6 +373,9 @@ class NotificationDispatchPersistenceIT extends PostgresIntegrationSupport {
                 new ChannelFallbackPolicy(),
                 new RecipientEmailPolicy(Validation.buildDefaultValidatorFactory().getValidator()),
                 appointmentId -> true,
+                appointmentId -> jdbc.queryForList(
+                        "SELECT recipient_email FROM piedrazul.notification WHERE aggregate_id = ? AND recipient_email IS NOT NULL",
+                        String.class, appointmentId).stream().findFirst(),
                 false,
                 Clock.systemUTC()
         );

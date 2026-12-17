@@ -76,6 +76,7 @@ final class DispatchTestSupport {
                 new ChannelFallbackPolicy(),
                 new RecipientEmailPolicy(VALIDATOR),
                 eligibility,
+                store::emailForAggregate,
                 optIn,
                 clock
         );
@@ -197,6 +198,7 @@ final class DispatchTestSupport {
         private final Deque<Supplier<NotificationSendResult>> behaviors = new ArrayDeque<>();
         private final boolean qualifiesForOtp;
         final List<ChannelMessage> messages = new ArrayList<>();
+        final List<String> addresses = new ArrayList<>();
         Runnable onSend = () -> {
         };
 
@@ -241,6 +243,7 @@ final class DispatchTestSupport {
         @Override
         public NotificationSendResult send(ChannelMessage message, RecipientSnapshot recipient) {
             messages.add(message);
+            addresses.add(recipient.email());
             onSend.run();
             Supplier<NotificationSendResult> behavior = behaviors.size() > 1 ? behaviors.pollFirst() : behaviors.peekFirst();
             return behavior.get();
