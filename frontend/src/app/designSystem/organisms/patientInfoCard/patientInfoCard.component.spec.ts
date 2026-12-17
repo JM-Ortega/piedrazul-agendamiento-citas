@@ -3,9 +3,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { PatientInfoCardComponent } from './patientInfoCard.component';
 import { PatientEditPanelComponent } from '../patientEditPanel/patientEditPanel.component';
-import { DoctorService } from '../../../../core/services/doctor.service';
-import { PatientService } from '../../../../core/services/register.service';
-import { Patient } from '../../../../shared/models/interfaces/patient.model';
+import { DoctorService } from '../../../core/services/doctor.service';
+import { PatientService } from '../../../core/services/register.service';
+import { Patient } from '../../../shared/models/interfaces/patient.model';
 
 /** Nacido el 1 de enero de hace 30 años: la edad es siempre 30. */
 const BIRTH_YEAR = new Date().getFullYear() - 30;
@@ -91,6 +91,14 @@ describe('PatientInfoCardComponent', () => {
     expect(text()).toContain('Correo Electrónico No registra');
     expect(text()).toContain('Teléfono Acudiente No registra');
     expect(button('Ocultar información')).toBeDefined();
+  });
+
+  it('con expanded muestra los datos y el botón de editar desde el inicio', () => {
+    fixture.componentRef.setInput('expanded', true);
+    fixture.detectChanges();
+
+    expect(text()).toContain('Fecha de Nacimiento');
+    expect(editButton()).not.toBeNull();
   });
 
   it('sin fecha de nacimiento muestra "No registra" en la fecha y en la edad', () => {

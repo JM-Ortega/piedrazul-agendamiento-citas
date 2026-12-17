@@ -3,11 +3,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { PatientEditPanelComponent } from './patientEditPanel.component';
-import { DoctorService } from '../../../../core/services/doctor.service';
-import { PatientService } from '../../../../core/services/register.service';
-import { PatientFormComponent } from '../../../../shared/components/forms/patientForm/patientForm.component';
-import { Patient } from '../../../../shared/models/interfaces/patient.model';
-import { PatientUpdatePayload } from '../../../../shared/models/dtos/PatientUpdatePayload';
+import { DoctorService } from '../../../core/services/doctor.service';
+import { PatientService } from '../../../core/services/register.service';
+import { PatientFormComponent } from '../../../shared/components/forms/patientForm/patientForm.component';
+import { Patient } from '../../../shared/models/interfaces/patient.model';
+import { PatientUpdatePayload } from '../../../shared/models/dtos/PatientUpdatePayload';
 
 const PATIENT: Patient = {
   id: 'p1',

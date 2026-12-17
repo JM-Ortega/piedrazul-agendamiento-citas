@@ -10,16 +10,16 @@ import {
   LucideCalendarX,
   LucideClock,
 } from '@lucide/angular';
-import { PaginationComponent } from '../../../../designSystem/molecules/pagination/pagination.component';
+import { PaginationComponent } from '../../molecules/pagination/pagination.component';
 import {
   APPOINTMENT_STATUS_CLASSES,
   APPOINTMENT_STATUS_LABELS,
-} from '../../../../shared/helpers/appointmentStatus';
-import { formatShortDateEs } from '../../../../shared/helpers/dateFormat';
-import { PaginationMeta } from '../../../../shared/helpers/paginatedState';
-import { parseLocalDateString } from '../../../../shared/helpers/transformDateLocal';
-import { AppointmentsPatient } from '../../../../shared/models/dtos/appointments.dto';
-import { FormatoPipe } from '../../../../shared/pipes/formatoPipe';
+} from '../../../shared/helpers/appointmentStatus';
+import { formatShortDateEs } from '../../../shared/helpers/dateFormat';
+import { PaginationMeta } from '../../../shared/helpers/paginatedState';
+import { parseLocalDateString } from '../../../shared/helpers/transformDateLocal';
+import { AppointmentsPatient } from '../../../shared/models/dtos/appointments.dto';
+import { FormatoPipe } from '../../../shared/pipes/formatoPipe';
 
 /**
  * Tabla paginada con el histórico de citas de un paciente con todos los
@@ -54,15 +54,32 @@ export class PatientAppointmentsTableComponent {
   readonly skeletonRows = [1, 2, 3, 4, 5];
 
   // ── Helpers de presentación ──────────────────────────────────────────────
-  /** Fecha `yyyy-MM-dd` en formato corto: "02 nov 2026". */
+  /**
+   * Convierte una fecha al formato corto de la tabla (ej. "02 nov 2026").
+   *
+   * @param iso fecha en formato `yyyy-MM-dd`
+   * @returns Fecha en formato corto en español
+   */
   formatDate(iso: string): string {
     return formatShortDateEs(parseLocalDateString(iso));
   }
 
+  /**
+   * Obtiene el texto legible del estado de una cita.
+   *
+   * @param state estado de la cita (ej. 'AGENDADA')
+   * @returns Texto a mostrar; si el estado no se reconoce, el mismo valor recibido
+   */
   statusLabel(state: AppointmentsPatient['appointmentState']): string {
     return APPOINTMENT_STATUS_LABELS[state] ?? state;
   }
 
+  /**
+   * Obtiene las clases de color que corresponden al estado de una cita.
+   *
+   * @param state estado de la cita (ej. 'AGENDADA')
+   * @returns Clases CSS de la etiqueta; gris si el estado no se reconoce
+   */
   statusClass(state: AppointmentsPatient['appointmentState']): string {
     return APPOINTMENT_STATUS_CLASSES[state] ?? 'bg-gray-100 text-gray-700';
   }

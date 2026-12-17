@@ -28,7 +28,7 @@ import { UnscheduledAttention } from '../../../shared/models/dtos/unscheduledAtt
 import { AppError } from '../../../shared/models/interfaces/apiError.model';
 import { Patient } from '../../../shared/models/interfaces/patient.model';
 import { ClinicalHistoryListComponent } from '../components/clinicalHistoryList/clinicalHistoryList.component';
-import { PatientInfoCardComponent } from '../components/patientInfoCard/patientInfoCard.component';
+import { PatientInfoCardComponent } from '../../../designSystem/organisms/patientInfoCard/patientInfoCard.component';
 
 type MedicalHistoryContext = 'scheduled' | 'unscheduled';
 
