@@ -5,6 +5,7 @@ import co.edu.unicauca.piedrazul.backend.doctors.domain.DoctorTimeOff;
 import co.edu.unicauca.piedrazul.backend.doctors.infrastructure.persistence.DoctorRepository;
 import co.edu.unicauca.piedrazul.backend.doctors.infrastructure.persistence.DoctorTimeOffRepository;
 import co.edu.unicauca.piedrazul.backend.user.PersonExternalService;
+import co.edu.unicauca.piedrazul.backend.user.api.dto.internal.PersonSummary;
 import de.focus_shift.jollyday.core.HolidayManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -12,7 +13,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -116,5 +120,56 @@ class DoctorExternalServiceImplTest {
                 doctorRepository, scheduleService, personExternalService, holidayManager, timeOffRepository);
 
         assertThat(service.isOnTimeOff(doctorId, date)).isTrue();
+    }
+
+    @org.junit.jupiter.api.Nested
+    class GetDoctorFirstNamesTests {
+
+        private DoctorExternalServiceImpl service() {
+            return new DoctorExternalServiceImpl(
+                    doctorRepository, scheduleService, personExternalService, holidayManager, timeOffRepository);
+        }
+
+        private PersonSummary person(UUID id, String firstName) {
+            return new PersonSummary(id, null, null, "123", firstName, "Pérez Gómez", "300", "doc@test.co");
+        }
+
+        @Test
+        void shouldReturnCompoundFirstNameWithoutLastNames() {
+            UUID id = UUID.randomUUID();
+            when(personExternalService.findByIds(Set.of(id))).thenReturn(Map.of(id, person(id, "Juan Carlos")));
+
+            assertThat(service().getDoctorFirstNames(List.of(id))).containsExactly(Map.entry(id, "Juan Carlos"));
+        }
+
+        @Test
+        void shouldTrimSpacesAndOmitBlankOrNullFirstNames() {
+            UUID trimmed = UUID.randomUUID();
+            UUID blank = UUID.randomUUID();
+            UUID nul = UUID.randomUUID();
+            when(personExternalService.findByIds(Set.of(trimmed, blank, nul))).thenReturn(Map.of(
+                    trimmed, person(trimmed, "  Laura "),
+                    blank, person(blank, "   "),
+                    nul, person(nul, null)));
+
+            assertThat(service().getDoctorFirstNames(List.of(trimmed, blank, nul)))
+                    .containsExactly(Map.entry(trimmed, "Laura"));
+        }
+
+        @Test
+        void shouldOmitDoctorsWhosePersonDoesNotExist() {
+            UUID id = UUID.randomUUID();
+            when(personExternalService.findByIds(Set.of(id))).thenReturn(Map.of());
+
+            assertThat(service().getDoctorFirstNames(List.of(id))).isEmpty();
+        }
+
+        @Test
+        void shouldReturnEmptyWithoutQueryingWhenIdsAreNullOrEmpty() {
+            assertThat(service().getDoctorFirstNames(null)).isEmpty();
+            assertThat(service().getDoctorFirstNames(List.of())).isEmpty();
+            assertThat(service().getDoctorFirstNames(Arrays.asList((UUID) null))).isEmpty();
+            verifyNoInteractions(personExternalService);
+        }
     }
 }
