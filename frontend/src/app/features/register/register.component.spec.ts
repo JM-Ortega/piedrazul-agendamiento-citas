@@ -114,7 +114,9 @@ const NEW_PATIENT: PatientFormData = {
 class FakePatientService {
   lookup$: Observable<PatientPublicResponse> = of(FOUND);
   create$: Observable<void> = of(undefined);
-  requestCode$: Observable<void> = of(undefined);
+  requestCode$: Observable<{ maskedEmail: string | null }> = of({
+    maskedEmail: null,
+  });
   confirm$: Observable<void> = of(undefined);
   loadDocumentTypesCalls = 0;
   lookups: string[] = [];
@@ -449,6 +451,34 @@ describe('RegisterComponent', () => {
       ]);
       expect(component.step()).toBe(3);
       expect(text()).toContain('Hemos recibido tu solicitud.');
+    });
+
+    it('indica el correo enmascarado al que se enviará el código', () => {
+      patients.requestCode$ = of({ maskedEmail: 'ju***@gmail.com' });
+      reachStep2(FOUND);
+      fillPassword();
+      component.onAcceptedPolicyChange(true);
+
+      click('Continuar');
+
+      expect(component.step()).toBe(3);
+      expect(text()).toContain('Hemos recibido tu solicitud.');
+      expect(text()).toContain('Enviaremos el código a ju***@gmail.com.');
+      expect(text()).toContain('Si no reconoces este correo');
+      expect(text()).toContain('comunícate con la clínica');
+    });
+
+    it('sin correo que mostrar conserva el aviso genérico', () => {
+      patients.requestCode$ = of({ maskedEmail: null });
+      reachStep2(FOUND);
+      fillPassword();
+      component.onAcceptedPolicyChange(true);
+
+      click('Continuar');
+
+      expect(component.step()).toBe(3);
+      expect(text()).toContain('Hemos recibido tu solicitud.');
+      expect(text()).not.toContain('Enviaremos el código a');
     });
 
     it('un rechazo conocido al pedir el código muestra el mensaje acordado, no el técnico', () => {

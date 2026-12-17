@@ -281,8 +281,16 @@ curl -X POST "http://localhost:8080/api/patients/link-user-account/request-code"
   -d '{ "identification": "1061987654" }'
 ```
 
-**Respuesta exitosa:** `200 OK` sin cuerpo. Indica que el envío se encoló, no que el mensaje haya
-llegado.
+**Respuesta exitosa:** `200 OK` con el correo al que se encoló el envío, ya enmascarado. Indica que
+el envío se encoló, no que el mensaje haya llegado.
+
+```json
+{ "maskedEmail": "ju***@gmail.com" }
+```
+
+| Campo | Tipo | Descripción |
+| --- | --- | --- |
+| `maskedEmail` | cadena o `null` | Correo registrado, enmascarado como lo hacen los proveedores de correo: las dos primeras letras de la parte local y un `***` fijo, sin importar la longitud (si tiene 3 caracteres o menos, solo la primera). El dominio se muestra completo si es un proveedor público conocido (`gmail.com`, `hotmail.com`, `outlook.com`, `yahoo.com`, `icloud.com`, entre otros); en cualquier otro se oculta salvo la primera letra del primer tramo (`jperez@unicauca.edu.co` → `jp***@u***.edu.co`). `null` si la persona no tiene un correo que mostrar. Solo aparece cuando la solicitud se acepta: los rechazos no revelan ningún contacto |
 
 **Errores**
 
