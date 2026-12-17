@@ -25,6 +25,7 @@ public class ExcelExporter {
                 CellStyle headerStyle = crearEstiloEncabezado(workbook);
                 CellStyle titleStyle  = crearEstiloTitulo(workbook);
                 CellStyle dataStyle   = crearEstiloDatos(workbook);
+                CellStyle patientStyle = crearEstiloPaciente(workbook);
 
                 // Fila título del grupo
                 Row titulo = sheet.createRow(0);
@@ -53,7 +54,7 @@ public class ExcelExporter {
                     for (int i = 0; i < valores.size(); i++) {
                         Cell cell = fila.createCell(i);
                         cell.setCellValue(valores.get(i) != null ? valores.get(i).toString() : "");
-                        cell.setCellStyle(dataStyle);
+                        cell.setCellStyle(columnas.get(i) == ReportColumn.NOMBRE_PACIENTE ? patientStyle : dataStyle);
                     }
                 }
 
@@ -77,7 +78,7 @@ public class ExcelExporter {
             Sheet sheet = workbook.createSheet("Agenda " + date);
 
             CellStyle headerStyle = crearEstiloEncabezado(workbook);
-            CellStyle dataStyle   = crearEstiloDatos(workbook);
+            CellStyle patientStyle = crearEstiloPaciente(workbook);
 
             int startRow = 0;
 
@@ -136,7 +137,7 @@ public class ExcelExporter {
                     if (i < patients.size()) {
                         cell.setCellValue(patients.get(i));
                     }
-                    cell.setCellStyle(dataStyle);
+                    cell.setCellStyle(patientStyle);
                 }
             }
 
@@ -191,6 +192,15 @@ public class ExcelExporter {
         style.setBorderBottom(BorderStyle.THIN);
         style.setBorderLeft(BorderStyle.THIN);
         style.setBorderRight(BorderStyle.THIN);
+        return style;
+    }
+
+    // Nombre del paciente más grande que el resto de datos para facilitar la lectura
+    private CellStyle crearEstiloPaciente(Workbook wb) {
+        CellStyle style = crearEstiloDatos(wb);
+        Font font = wb.createFont();
+        font.setFontHeightInPoints((short) 13);
+        style.setFont(font);
         return style;
     }
 

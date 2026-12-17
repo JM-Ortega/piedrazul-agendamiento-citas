@@ -25,6 +25,9 @@ public class PdfExporter {
     private static final Color COLOR_WHITE      = Color.WHITE;
     private static final Color COLOR_TEXT_DARK  = new Color(30, 30, 30);
 
+    // Nombre del paciente más grande que el resto de datos para facilitar la lectura
+    private static final float PATIENT_FONT_SIZE = 11;
+
     public final byte[] export(DailyReportDto report, List<ReportColumn> columnas) {
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
 
@@ -74,14 +77,17 @@ public class PdfExporter {
 
             // Filas de datos
             Font fuenteDatos = FontFactory.getFont(FontFactory.HELVETICA, 8, COLOR_TEXT_DARK);
+            Font fuentePaciente = FontFactory.getFont(FontFactory.HELVETICA, PATIENT_FONT_SIZE, COLOR_TEXT_DARK);
             int numFila = 0;
             for (AppointmentReportRow row : report.rows()) {
                 List<Object> valores = ReportRowMapper.extraerValores(row, report, columnas);
                 Color bgFila = (numFila % 2 == 0) ? COLOR_WHITE : COLOR_ROW_ALT;
 
-                for (Object valor : valores) {
+                for (int i = 0; i < valores.size(); i++) {
+                    Object valor = valores.get(i);
+                    Font fuente = columnas.get(i) == ReportColumn.NOMBRE_PACIENTE ? fuentePaciente : fuenteDatos;
                     PdfPCell celda = new PdfPCell(
-                            new Phrase(valor != null ? valor.toString() : "", fuenteDatos)
+                            new Phrase(valor != null ? valor.toString() : "", fuente)
                     );
                     celda.setBackgroundColor(bgFila);
                     celda.setHorizontalAlignment(Element.ALIGN_CENTER);
@@ -176,7 +182,7 @@ public class PdfExporter {
                     .max()
                     .orElse(0);
 
-            Font fuenteDatos = FontFactory.getFont(FontFactory.HELVETICA, 8, COLOR_TEXT_DARK);
+            Font fuenteDatos = FontFactory.getFont(FontFactory.HELVETICA, PATIENT_FONT_SIZE, COLOR_TEXT_DARK);
 
             for (int i = 0; i < maxPatients; i++) {
                 final int index = i;
