@@ -240,6 +240,12 @@ public class PatientService implements PatientModuleApi {
      * <p>La disponibilidad del envío se comprueba antes de buscar a la persona,
      * para que ese rechazo no dependa de si el documento existe.
      *
+     * <p>Solo cuando la solicitud se acepta devuelve el correo al que se encoló el
+     * envío, ya enmascarado, para que quien lo pidió sepa dónde buscarlo. Las
+     * solicitudes rechazadas no revelan nada del contacto.
+     *
+     * @return el correo registrado enmascarado, o {@code null} si la persona no
+     * tiene un correo que mostrar
      * @throws co.edu.unicauca.piedrazul.backend.verification.exception.VerificationDeliveryUnavailableException
      * si no hay un canal apto para hacer llegar el código
      * @throws PatientNotFoundException si no existe una persona con ese documento
@@ -252,7 +258,7 @@ public class PatientService implements PatientModuleApi {
     // Evita mantener una transacción de base de datos durante las consultas al
     // proveedor de identidad.
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public void requestLinkUserAccountCode(String identification) {
+    public String requestLinkUserAccountCode(String identification) {
         validateIdentification(identification);
         verificationModuleApi.requireCodeDeliveryAvailable();
 
@@ -267,6 +273,8 @@ public class PatientService implements PatientModuleApi {
                 person.email(),
                 person.id()
         );
+
+        return EmailMasker.mask(person.email());
     }
 
     /**

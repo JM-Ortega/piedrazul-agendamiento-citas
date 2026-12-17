@@ -8,6 +8,7 @@ import co.edu.unicauca.piedrazul.backend.patients.api.dto.internal.CreatePatient
 import co.edu.unicauca.piedrazul.backend.patients.api.dto.input.RequestLinkUserAccountCodeRequest;
 import co.edu.unicauca.piedrazul.backend.patients.api.dto.input.UpdateOwnPatientRequest;
 import co.edu.unicauca.piedrazul.backend.patients.api.dto.input.UpdatePatientRequest;
+import co.edu.unicauca.piedrazul.backend.patients.api.dto.output.LinkCodeRequestedResponse;
 import co.edu.unicauca.piedrazul.backend.patients.api.dto.output.PatientPublicResponse;
 import co.edu.unicauca.piedrazul.backend.patients.api.dto.output.PatientResponse;
 import co.edu.unicauca.piedrazul.backend.patients.api.dto.output.PatientSummaryResponse;
@@ -116,15 +117,16 @@ public class PatientController {
                     + "Antes de buscar el documento comprueba que haya un canal apto para hacer llegar el código: mientras no haya proveedor de correo (SES) responde 503, salvo en el diagnóstico por consola autorizado para datos exclusivamente sintéticos, que no constituye entrega. "
                     + "Si la solicitud se rechaza, no se genera código, no se invalida el activo, no se consume cupo y no se encola nada.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Solicitud aceptada y envío encolado (sin cuerpo). No confirma que el proveedor lo acepte ni que llegue al destinatario"),
+            @ApiResponse(responseCode = "200", description = "Solicitud aceptada y envío encolado. El cuerpo trae maskedEmail: el correo registrado enmascarado (por ejemplo ju***@gmail.com: dos letras y el dominio completo si es un proveedor público; en otros dominios también se oculta), o null si no hay un correo que mostrar; nunca la dirección completa. No confirma que el proveedor lo acepte ni que llegue al destinatario"),
             @ApiResponse(responseCode = "400", description = "Documento inválido o en un estado inconsistente"),
             @ApiResponse(responseCode = "404", description = "No existe una persona con ese documento"),
             @ApiResponse(responseCode = "409", description = "PATIENT_ALREADY_LINKED_USER: el acceso de ese paciente ya está habilitado. VERIFICATION_CONTACT_UNUSABLE: los datos de contacto registrados no permiten hacer llegar el código"),
             @ApiResponse(responseCode = "429", description = "Se bloquearon temporalmente las solicitudes de código para ese documento"),
             @ApiResponse(responseCode = "503", description = "VERIFICATION_DELIVERY_UNAVAILABLE: el servicio de envío de códigos no está disponible; se responde igual exista o no el documento")
     })
-    public void requestLinkUserAccountCode(@Valid @RequestBody RequestLinkUserAccountCodeRequest request) {
-        patientService.requestLinkUserAccountCode(request.getIdentification());
+    public LinkCodeRequestedResponse requestLinkUserAccountCode(@Valid @RequestBody RequestLinkUserAccountCodeRequest request) {
+        return new LinkCodeRequestedResponse(
+                patientService.requestLinkUserAccountCode(request.getIdentification()));
     }
 
     @PostMapping("/link-user-account/confirm")

@@ -21,6 +21,15 @@ export interface PatientPublicResponse {
   hasPatientRole: boolean;
 }
 
+/**
+ * Respuesta a una solicitud de código aceptada. `maskedEmail` es el correo al
+ * que se encoló el envío, ya enmascarado por el backend (`ju***@gmail.com`), o
+ * `null` si no hay un correo que mostrar. Nunca trae la dirección completa.
+ */
+export interface LinkCodeRequestedResponse {
+  maskedEmail: string | null;
+}
+
 /** Campos que el paciente puede modificar de su propio perfil. */
 export type UpdatePatientRequest = Pick<
   Patient,
@@ -157,11 +166,12 @@ export class PatientService {
    * de un paciente existente.
    *
    * @param data.identification documento del paciente
+   * @returns el correo al que se encoló el envío, enmascarado
    */
   requestLinkUserAccountCode(data: {
     identification: string;
-  }): Observable<void> {
-    return this.http.post<void>(
+  }): Observable<LinkCodeRequestedResponse> {
+    return this.http.post<LinkCodeRequestedResponse>(
       `${this.apiUrl}/patients/link-user-account/request-code`,
       data
     );
