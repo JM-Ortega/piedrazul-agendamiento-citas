@@ -170,9 +170,9 @@ class AppointmentExternalServiceImplTest {
             List<SchedulerAppointmentSummary> result = service.findAllByDate(date);
 
             assertThat(result).containsExactly(
-                    new SchedulerAppointmentSummary("Dra. Prueba", "Carlos Gomez", LocalTime.of(9, 0)),
-                    new SchedulerAppointmentSummary("Dra. Prueba", "Carlos Gomez", LocalTime.of(10, 0)),
-                    new SchedulerAppointmentSummary("Dra. Prueba", "Carlos Gomez", LocalTime.of(11, 0)));
+                    new SchedulerAppointmentSummary(idDoctor, "Dra. Prueba", "Carlos Gomez", LocalTime.of(9, 0)),
+                    new SchedulerAppointmentSummary(idDoctor, "Dra. Prueba", "Carlos Gomez", LocalTime.of(10, 0)),
+                    new SchedulerAppointmentSummary(idDoctor, "Dra. Prueba", "Carlos Gomez", LocalTime.of(11, 0)));
         }
 
         @Test
@@ -197,8 +197,8 @@ class AppointmentExternalServiceImplTest {
             List<SchedulerAppointmentSummary> result = service.findAllByDate(pastDate);
 
             assertThat(result).containsExactly(
-                    new SchedulerAppointmentSummary("Dra. Prueba", "Carlos Gomez", LocalTime.of(8, 0)),
-                    new SchedulerAppointmentSummary("Dra. Prueba", "Carlos Gomez", LocalTime.of(8, 30)));
+                    new SchedulerAppointmentSummary(idDoctor, "Dra. Prueba", "Carlos Gomez", LocalTime.of(8, 0)),
+                    new SchedulerAppointmentSummary(idDoctor, "Dra. Prueba", "Carlos Gomez", LocalTime.of(8, 30)));
         }
 
         @Test

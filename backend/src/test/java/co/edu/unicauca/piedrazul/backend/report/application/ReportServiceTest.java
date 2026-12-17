@@ -49,8 +49,8 @@ class ReportServiceTest {
             // El cliente ya entrega las citas ATENDIDA / NO_ASISTIO de una fecha pasada
             LocalDate pastDate = LocalDate.now().minusDays(10);
             when(appointmentDataClient.getAllAppointmentsByDate(pastDate)).thenReturn(List.of(
-                    new SchedulerAppointmentSummary("Dra. Prueba", "Carlos Gomez", LocalTime.of(9, 0)),
-                    new SchedulerAppointmentSummary("Dra. Prueba", "Ana Perez", LocalTime.of(8, 0))));
+                    new SchedulerAppointmentSummary(java.util.UUID.randomUUID(), "Dra. Prueba", "Carlos Gomez", LocalTime.of(9, 0)),
+                    new SchedulerAppointmentSummary(java.util.UUID.randomUUID(), "Dra. Prueba", "Ana Perez", LocalTime.of(8, 0))));
             when(appointmentDataClient.hasAvailableSlots(pastDate)).thenReturn(false);
 
             byte[] file = service.exportScheduler(new SchedulerRequestDto(pastDate, ExportFormat.CSV));
