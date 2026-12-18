@@ -9,11 +9,13 @@ import co.edu.unicauca.piedrazul.backend.patients.api.dto.input.RequestLinkUserA
 import co.edu.unicauca.piedrazul.backend.patients.api.dto.input.UpdateOwnPatientRequest;
 import co.edu.unicauca.piedrazul.backend.patients.api.dto.input.UpdatePatientRequest;
 import co.edu.unicauca.piedrazul.backend.patients.api.dto.output.LinkCodeRequestedResponse;
+import co.edu.unicauca.piedrazul.backend.patients.api.dto.output.PatientByDocumentResponse;
 import co.edu.unicauca.piedrazul.backend.patients.api.dto.output.PatientPublicResponse;
 import co.edu.unicauca.piedrazul.backend.patients.api.dto.output.PatientResponse;
 import co.edu.unicauca.piedrazul.backend.patients.api.dto.output.PatientSummaryResponse;
 import co.edu.unicauca.piedrazul.backend.patients.application.PatientService;
 import co.edu.unicauca.piedrazul.backend.patients.application.PatientUpdateService;
+import co.edu.unicauca.piedrazul.backend.patients.domain.PatientRegistrationPolicy;
 import co.edu.unicauca.piedrazul.backend.patients.exception.PatientNotFoundException;
 import co.edu.unicauca.piedrazul.backend.shared.audit.SecurityContextExtractor;
 import co.edu.unicauca.piedrazul.backend.shared.enums.IdentificationType;
@@ -60,7 +62,7 @@ public class PatientController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('SCHEDULER', 'ADMIN')")
     @Operation(summary = "Registrar un paciente",
             description = "Crea un paciente sin cuenta de acceso. Lo hace el administrador. El documento no puede estar registrado.")
     @ApiResponses({
@@ -188,17 +190,21 @@ public class PatientController {
     @GetMapping("/document/{documentNumber}")
     @PreAuthorize("hasAnyRole('SCHEDULER', 'DOCTOR', 'ADMIN')")
     @Operation(summary = "Consultar un paciente por documento",
-            description = "Devuelve los datos completos del paciente con el número de documento indicado. Para agendadores, doctores y administradores.")
+            description = "Devuelve los datos completos del paciente con el número de documento indicado. Para agendadores, doctores y administradores. "
+                    + "El campo documentTypeUpdateRequired indica que el paciente ya es mayor de edad y conserva tarjeta de identidad o registro de nacimiento, por lo que debe actualizarlo a cédula.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Paciente obtenido correctamente"),
             @ApiResponse(responseCode = "401", description = "No autenticado"),
             @ApiResponse(responseCode = "403", description = "No tiene permisos para consultar pacientes"),
             @ApiResponse(responseCode = "404", description = "No existe un paciente con ese documento")
     })
-    public PatientResponse findByDocument(@Parameter(description = "Número de documento del paciente") @PathVariable String documentNumber) {
+    public PatientByDocumentResponse findByDocument(@Parameter(description = "Número de documento del paciente") @PathVariable String documentNumber) {
         PatientData patient = patientService.findByDocumentNumber(documentNumber)
                 .orElseThrow(() -> new PatientNotFoundException(documentNumber));
-        return toResponse(patient);
+        return new PatientByDocumentResponse(
+                toResponse(patient),
+                PatientRegistrationPolicy.requiresDocumentTypeUpdate(
+                        patient.identificationType(), patient.birthDate()));
     }
 
     @GetMapping("/search/by-document-prefix")

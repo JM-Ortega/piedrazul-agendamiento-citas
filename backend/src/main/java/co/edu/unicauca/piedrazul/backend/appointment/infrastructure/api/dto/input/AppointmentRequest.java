@@ -48,21 +48,21 @@ public class AppointmentRequest {
     // Solo obligatorios en agendamiento manual
     private DocumentType documentType;
 
-    @Size(max = 20)
+    @Size(max = 20, message = "El número de documento no puede superar los 20 caracteres")
     @Sanitize
     private String documentNumber;
 
-    @Size(min = 2, max = 60)
-    @Pattern(regexp = "^[\\p{L} '-]{2,60}$")
+    @Size(min = 2, max = 60, message = "El nombre debe tener entre 2 y 60 caracteres y solo puede contener letras, espacios, apóstrofes o guiones")
+    @Pattern(regexp = "^[\\p{L} '-]{2,60}$", message = "El nombre debe tener entre 2 y 60 caracteres y solo puede contener letras, espacios, apóstrofes o guiones")
     @NormalizeName
     private String firstName;
 
-    @Size(min = 2, max = 60)
-    @Pattern(regexp = "^[\\p{L} '-]{2,60}$")
+    @Size(min = 2, max = 60, message = "El apellido debe tener entre 2 y 60 caracteres y solo puede contener letras, espacios, apóstrofes o guiones")
+    @Pattern(regexp = "^[\\p{L} '-]{2,60}$", message = "El apellido debe tener entre 2 y 60 caracteres y solo puede contener letras, espacios, apóstrofes o guiones")
     @NormalizeName
     private String lastName;
 
-    @Pattern(regexp = "^[0-9]{7,15}$")
+    @Pattern(regexp = "^[0-9]{7,15}$", message = "El teléfono debe tener entre 7 y 15 dígitos")
     @Sanitize
     private String phone;
 
@@ -70,12 +70,12 @@ public class AppointmentRequest {
 
     private LocalDate birthDate; // opcional
 
-    @Email
-    @Size(max = 120)
+    @Email(message = "El correo no tiene un formato válido")
+    @Size(max = 120, message = "El correo no puede superar los 120 caracteres")
     @Sanitize
     private String email;
 
-    @Pattern(regexp = "^[0-9]{7,15}$")
+    @Pattern(regexp = "^[0-9]{7,15}$", message = "El teléfono del acudiente debe tener entre 7 y 15 dígitos")
     @Sanitize
     private String guardianPhone; // opcional, para pacientes menores de edad
 

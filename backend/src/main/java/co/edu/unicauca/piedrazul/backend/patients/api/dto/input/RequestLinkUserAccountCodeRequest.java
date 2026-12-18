@@ -7,9 +7,9 @@ import jakarta.validation.constraints.Size;
 
 public class RequestLinkUserAccountCodeRequest {
 
-    @NotBlank
-    @Size(max = 12)
-    @Pattern(regexp = "^[A-Za-z0-9._-]{5,30}$")
+    @NotBlank(message = "El número de documento es obligatorio")
+    @Size(max = 12, message = "El número de documento debe tener entre 5 y 12 caracteres (letras, números, puntos o guiones)")
+    @Pattern(regexp = "^[A-Za-z0-9._-]{5,30}$", message = "El número de documento debe tener entre 5 y 12 caracteres (letras, números, puntos o guiones)")
     @Sanitize
     private String identification;
 

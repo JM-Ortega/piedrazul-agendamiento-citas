@@ -60,12 +60,29 @@ public final class PatientRegistrationPolicy {
             throw new InvalidPatientDataException("Un menor de edad no puede tener cédula");
         }
 
-        if (!minor && (identificationType == IdentificationType.TARJETA_IDENTIDAD
-                || identificationType == IdentificationType.REGISTRO_NACIMIENTO)) {
+        if (!minor && isMinorOnlyDocument(identificationType)) {
             throw new InvalidPatientDataException(
                     "El tipo de documento no corresponde a una persona mayor de edad"
             );
         }
+    }
+
+    /**
+     * Indica si el paciente ya es mayor de edad y conserva un documento de menor,
+     * por lo que debe actualizarlo a cédula.
+     */
+    public static boolean requiresDocumentTypeUpdate(
+            IdentificationType identificationType,
+            LocalDate birthDate
+    ) {
+        return birthDate != null
+                && !isMinor(birthDate, LocalDate.now())
+                && isMinorOnlyDocument(identificationType);
+    }
+
+    private static boolean isMinorOnlyDocument(IdentificationType identificationType) {
+        return identificationType == IdentificationType.TARJETA_IDENTIDAD
+                || identificationType == IdentificationType.REGISTRO_NACIMIENTO;
     }
 
     private static boolean isMinor(LocalDate birthDate, LocalDate reference) {

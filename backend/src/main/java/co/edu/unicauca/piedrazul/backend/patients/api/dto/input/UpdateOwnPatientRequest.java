@@ -20,39 +20,39 @@ import java.time.LocalDate;
  */
 public class UpdateOwnPatientRequest {
 
-    @NotBlank
-    @Size(min = 2, max = 60)
-    @Pattern(regexp = "^[\\p{L} '-]{2,60}$")
+    @NotBlank(message = "El nombre es obligatorio")
+    @Size(min = 2, max = 60, message = "El nombre debe tener entre 2 y 60 caracteres y solo puede contener letras, espacios, apóstrofes o guiones")
+    @Pattern(regexp = "^[\\p{L} '-]{2,60}$", message = "El nombre debe tener entre 2 y 60 caracteres y solo puede contener letras, espacios, apóstrofes o guiones")
     @Sanitize
     @NormalizeName
     private String firstName;
 
-    @NotBlank
-    @Size(min = 2, max = 60)
-    @Pattern(regexp = "^[\\p{L} '-]{2,60}$")
+    @NotBlank(message = "El apellido es obligatorio")
+    @Size(min = 2, max = 60, message = "El apellido debe tener entre 2 y 60 caracteres y solo puede contener letras, espacios, apóstrofes o guiones")
+    @Pattern(regexp = "^[\\p{L} '-]{2,60}$", message = "El apellido debe tener entre 2 y 60 caracteres y solo puede contener letras, espacios, apóstrofes o guiones")
     @Sanitize
     @NormalizeName
     private String lastName;
 
     // Número Colombiano
-    @Pattern(regexp = "^[0-9]{10}$")
-    @NotBlank
+    @Pattern(regexp = "^[0-9]{10}$", message = "El teléfono debe tener 10 dígitos")
+    @NotBlank(message = "El teléfono es obligatorio")
     @Sanitize
     private String phone;
 
-    @Email
-    @Size(max = 120)
+    @Email(message = "El correo no tiene un formato válido")
+    @Size(max = 120, message = "El correo no puede superar los 120 caracteres")
     @Sanitize
     private String email;
 
-    @NotNull
+    @NotNull(message = "El sexo es obligatorio")
     private PatientSex sex;
 
-    @NotNull
+    @NotNull(message = "La fecha de nacimiento es obligatoria")
     private LocalDate birthDate;
 
     // Número Colombiano
-    @Pattern(regexp = "^[0-9]{10}$")
+    @Pattern(regexp = "^[0-9]{10}$", message = "El teléfono del acudiente debe tener 10 dígitos")
     @Sanitize
     private String guardianPhone;
 

@@ -8,14 +8,14 @@ import java.time.LocalDate;
 
 
 public record CreatePatientUserRequest(
-        @NotNull
+        @NotNull(message = "El sexo es obligatorio")
         PatientSex sex,
 
-        @NotNull
+        @NotNull(message = "La fecha de nacimiento es obligatoria")
         LocalDate birthDate,
 
         // Número Colombiano
-        @Pattern(regexp = "^[0-9]{10}$")
+        @Pattern(regexp = "^[0-9]{10}$", message = "El teléfono del acudiente debe tener 10 dígitos")
         @Sanitize
         String guardianPhone
 
