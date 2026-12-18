@@ -1,11 +1,12 @@
 /**
- * Hace scroll animado (manual, no scroll nativo) hacia un elemento por id,
- * dejándolo justo debajo de un header sticky.
+ * Hace scroll animado hasta un elemento de la página. Espera a que el diseño
+ * se estabilice y, si el elemento ya está completamente visible, no hace nada.
  *
- * Resuelve tres problemas del scroll nativo `smooth` en este proyecto:
- *
- * También evita trabajo innecesario: si el elemento ya está completamente
- * visible debajo del header, no anima nada.
+ * @param elementId id del elemento al que se quiere llegar
+ * @param options.offset espacio en px que se deja respecto al borde (por defecto 12)
+ * @param options.stickyHeaderSelector selector del encabezado fijo (por defecto 'header')
+ * @param options.duration duración de la animación en ms (por defecto 400)
+ * @param options.align 'start' deja el elemento debajo del encabezado; 'end', en la parte inferior de la pantalla (por defecto 'start')
  */
 export function scrollToElementById(
   elementId: string,
@@ -13,12 +14,14 @@ export function scrollToElementById(
     offset?: number;
     stickyHeaderSelector?: string;
     duration?: number;
+    align?: 'start' | 'end';
   } = {}
 ): void {
   const {
     offset = 12,
     stickyHeaderSelector = 'header',
     duration = 400,
+    align = 'start',
   } = options;
 
   waitForStableLayout(() => {
@@ -31,8 +34,10 @@ export function scrollToElementById(
     // ── 1. Verificación previa: ¿ya está visible debajo del navbar? ──
     const rect = el.getBoundingClientRect();
     const visibleTop = navbarHeight + offset;
+    const visibleBottom =
+      align === 'end' ? window.innerHeight - offset : window.innerHeight;
     const alreadyVisible =
-      rect.top >= visibleTop && rect.bottom <= window.innerHeight;
+      rect.top >= visibleTop && rect.bottom <= visibleBottom;
 
     if (alreadyVisible) {
       if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) {
@@ -41,12 +46,19 @@ export function scrollToElementById(
       return; // nada que hacer, evita el reflow/animación innecesaria
     }
 
-    const elementTop = rect.top + window.scrollY;
-    const targetY = Math.max(elementTop - navbarHeight - offset, 0);
-
-    // ── 2. Espaciador si no hay boundary suficiente ──
     const maxScroll =
       document.documentElement.scrollHeight - window.innerHeight;
+    const elementTop = rect.top + window.scrollY;
+    const elementBottom = rect.bottom + window.scrollY;
+    const targetY =
+      align === 'end'
+        ? Math.max(
+            Math.min(elementBottom + offset - window.innerHeight, maxScroll),
+            0
+          )
+        : Math.max(elementTop - navbarHeight - offset, 0);
+
+    // ── 2. Espaciador si no hay boundary suficiente ──
     let spacer: HTMLDivElement | null = null;
 
     if (targetY > maxScroll) {

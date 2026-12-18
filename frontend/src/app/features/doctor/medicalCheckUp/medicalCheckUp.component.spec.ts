@@ -38,12 +38,21 @@ const PATIENT: Patient = {
 
 const TODAYS_RECORD: MedicalRecord = {
   idClinicalHistory: 'c1',
+  appointmentId: 'a1',
   attendedAt: `${todayIso()}T08:15:00`,
   doctorName: 'Dra. Ana Ruiz',
   description: 'Control médico de hoy.',
 };
+const OTHER_TODAYS_RECORD: MedicalRecord = {
+  idClinicalHistory: 'c3',
+  appointmentId: 'a2',
+  attendedAt: `${todayIso()}T07:00:00`,
+  doctorName: 'Dra. Ana Ruiz',
+  description: 'Control médico de otra cita de hoy.',
+};
 const OLD_RECORD: MedicalRecord = {
   idClinicalHistory: 'c2',
+  appointmentId: 'a0',
   attendedAt: '2020-01-10T09:00:00',
   doctorName: 'Dra. Ana Ruiz',
   description: 'Control médico anterior.',
@@ -249,13 +258,29 @@ describe('DoctorMedicalHistoryComponent', () => {
       expect(navigations).toEqual([['/medico']]);
     });
 
-    it('solo se edita el control médico de hoy: uno de otro día no se precarga', () => {
-      doctors.records = [OLD_RECORD];
+    it('solo se edita el control médico de esta cita: el de otra cita del mismo día no se precarga', () => {
+      doctors.records = [OTHER_TODAYS_RECORD, TODAYS_RECORD, OLD_RECORD];
+      open({ idAppointment: 'a1' }, { modo: 'editar' });
+
+      expect(component.newObservation()).toBe('Control médico de hoy.');
+      expect(component.editingRecordId()).toBe('c1');
+    });
+
+    it('sin control médico de la cita no precarga nada', () => {
+      doctors.records = [OTHER_TODAYS_RECORD, OLD_RECORD];
       open({ idAppointment: 'a1' }, { modo: 'editar' });
 
       expect(component.newObservation()).toBe('');
       expect(component.editingRecordId()).toBeNull();
-      expect(component.visibleRecords().length).toBe(1);
+      expect(component.visibleRecords().length).toBe(2);
+    });
+
+    it('si el control solo tiene el texto por defecto deja el campo vacío para escribir', () => {
+      doctors.records = [{ ...TODAYS_RECORD, description: 'Sin observación' }];
+      open({ idAppointment: 'a1' }, { modo: 'editar' });
+
+      expect(component.editingRecordId()).toBe('c1');
+      expect(component.newObservation()).toBe('');
     });
 
     it('si no se puede guardar avisa el motivo en vez de no hacer nada', () => {
@@ -263,7 +288,7 @@ describe('DoctorMedicalHistoryComponent', () => {
       open({ idAppointment: 'a1' }, { modo: 'editar' });
       save('Guardar cambios');
       expect(text()).toContain(
-        'No se puede guardar: no hay un control médico de hoy para editar.'
+        'No se puede guardar: no hay un control médico de esta cita para editar.'
       );
 
       open({}, {}, { documentNumber: '1061234567' });

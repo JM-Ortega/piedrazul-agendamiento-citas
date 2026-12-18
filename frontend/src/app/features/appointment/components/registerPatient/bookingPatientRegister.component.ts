@@ -7,15 +7,16 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { LucideArrowLeft, LucideAlertCircle } from '@lucide/angular';
+import { LucideArrowLeft } from '@lucide/angular';
 import { ButtonComponent } from '../../../../designSystem/atoms/button/button.component';
-import { ConfirmModalComponent } from '../../../../designSystem/organisms/confirmModal/confirmModal.component';
+import { DocumentExistsModalComponent } from '../../../../designSystem/organisms/documentExistsModal/documentExistsModal.component';
 import { BookingStateService } from '../../services/bookingState.service';
 import { NuevaCitaService } from '../../services/nuevaCita.service';
 import {
   PatientFormComponent,
   PatientFormData,
 } from '../../../../shared/components/forms/patientForm/patientForm.component';
+import { patientExists } from '../../../../shared/helpers/patientLookup';
 import { AppError } from '../../../../shared/models/interfaces/apiError.model';
 
 /**
@@ -29,9 +30,8 @@ import { AppError } from '../../../../shared/models/interfaces/apiError.model';
   imports: [
     FormsModule,
     LucideArrowLeft,
-    LucideAlertCircle,
     ButtonComponent,
-    ConfirmModalComponent,
+    DocumentExistsModalComponent,
     PatientFormComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,15 +55,20 @@ export class BookingPatientRegisterComponent {
 
   patientFormValue = computed<PatientFormData>(() => this.state.patientForm());
 
+  /**
+   * Guarda los datos del formulario cada vez que cambian.
+   *
+   * @param value datos actuales del formulario
+   */
   onPatientFormChange(value: PatientFormData): void {
     this.state.patientForm.set(value);
   }
 
   /**
-   * Valida el formulario completo (incluyendo el documento). Si es válido,
-   * verifica contra el backend si el documento ya existe antes de avanzar.
+   * Valida el formulario y, si es válido, verifica que el documento no exista
+   * antes de avanzar.
    *
-   * @param form - Referencia al organismo de datos del paciente, para invocar su validación.
+   * @param form formulario de datos del paciente, para ejecutar su validación
    */
   onContinue(form: PatientFormComponent): void {
     if (!form.validate()) return;
@@ -71,18 +76,18 @@ export class BookingPatientRegisterComponent {
   }
 
   /**
-   * Consulta si el documento ya existe en el sistema. Si existe, muestra el
-   * modal de advertencia en vez de avanzar. Si no existe (`PATIENT_NOT_FOUND`),
-   * continúa con el registro con normalidad.
+   * Verifica en el backend si el documento ya existe. Si existe muestra el
+   * aviso; si no, avanza al siguiente paso.
    */
   private checkDocumentExistsAndAdvance(): void {
     const doc = this.state.patientForm().identification.trim();
+    this.globalErrorMessage.set('');
     this.isChecking.set(true);
 
-    this.citaService.getPatientByDocument(doc).subscribe({
-      next: (patient) => {
+    patientExists(this.citaService.getPatientByDocument(doc)).subscribe({
+      next: (exists) => {
         this.isChecking.set(false);
-        if (patient) {
+        if (exists) {
           this.existingDocument.set(doc);
           this.showExistsModal.set(true);
           return;
@@ -91,24 +96,30 @@ export class BookingPatientRegisterComponent {
       },
       error: (err: AppError) => {
         this.isChecking.set(false);
-        if (err.errorCode === 'PATIENT_NOT_FOUND') {
-          this.advance.emit();
-          return;
-        }
         this.globalErrorMessage.set(err.message);
       },
     });
   }
 
+  /**
+   * Cierra el aviso de documento existente y emite ese documento, para volver
+   * a la búsqueda y mostrar al paciente.
+   */
   confirmExistingDocument(): void {
     this.showExistsModal.set(false);
     this.documentAlreadyExists.emit(this.existingDocument());
   }
 
+  /**
+   * Cierra el aviso de documento existente y deja el formulario como estaba.
+   */
   dismissExistsModal(): void {
     this.showExistsModal.set(false);
   }
 
+  /**
+   * Vuelve al paso de búsqueda del paciente.
+   */
   onGoBack(): void {
     this.goBack.emit();
   }

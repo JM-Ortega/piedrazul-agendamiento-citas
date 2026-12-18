@@ -3,15 +3,16 @@ import {
   Component,
   computed,
   input,
+  linkedSignal,
   output,
   signal,
 } from '@angular/core';
 import { LucidePencil, LucideUser } from '@lucide/angular';
-import { TooltipDirective } from '../../../../designSystem/atoms/tooltip/tooltip.directive';
-import { calcAge } from '../../../../shared/helpers/patientValidation';
-import { parseLocalDateString } from '../../../../shared/helpers/transformDateLocal';
-import { Patient } from '../../../../shared/models/interfaces/patient.model';
-import { FormatoPipe } from '../../../../shared/pipes/formatoPipe';
+import { TooltipDirective } from '../../atoms/tooltip/tooltip.directive';
+import { calcAge } from '../../../shared/helpers/patientValidation';
+import { parseLocalDateString } from '../../../shared/helpers/transformDateLocal';
+import { Patient } from '../../../shared/models/interfaces/patient.model';
+import { FormatoPipe } from '../../../shared/pipes/formatoPipe';
 import { PatientEditPanelComponent } from '../patientEditPanel/patientEditPanel.component';
 
 /**
@@ -40,11 +41,13 @@ import { PatientEditPanelComponent } from '../patientEditPanel/patientEditPanel.
 export class PatientInfoCardComponent {
   // ── Inputs / Outputs ──────────────────────────────────────────────────────
   patient = input.required<Patient>();
+  /** Si es `true`, los datos aparecen ya desplegados. */
+  expanded = input(false);
   /** Emite el paciente ya actualizado por el backend tras guardar la edición. */
   saved = output<Patient>();
 
   // ── Estado de UI ──────────────────────────────────────────────────────────
-  readonly mostrarInfo = signal(false);
+  readonly mostrarInfo = linkedSignal(() => this.expanded());
   readonly isEditingPatient = signal(false);
 
   // ── Computed: datos derivados del paciente ───────────────────────────────
@@ -65,20 +68,32 @@ export class PatientInfoCardComponent {
   });
 
   // ── Acciones ──────────────────────────────────────────────────────────────
+  /**
+   * Despliega u oculta los datos del paciente.
+   */
   toggleInfo(): void {
     this.mostrarInfo.update((v) => !v);
   }
 
+  /**
+   * Cambia la tarjeta al modo de edición.
+   */
   startEditPatient(): void {
     this.isEditingPatient.set(true);
   }
 
-  /** Descarta la edición sin guardar y vuelve a la vista de solo lectura. */
+  /**
+   * Descarta la edición sin guardar y vuelve a la vista de solo lectura.
+   */
   cancelEditPatient(): void {
     this.isEditingPatient.set(false);
   }
 
-  /** Cierra la edición y notifica al padre con el paciente actualizado. */
+  /**
+   * Cierra la edición y emite el paciente actualizado.
+   *
+   * @param updated paciente devuelto por el backend tras guardar
+   */
   onPatientSaved(updated: Patient): void {
     this.isEditingPatient.set(false);
     this.saved.emit(updated);

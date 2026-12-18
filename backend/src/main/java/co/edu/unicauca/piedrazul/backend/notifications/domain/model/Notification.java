@@ -16,7 +16,7 @@ public class Notification {
     private final UUID id;
     private final NotificationType type;
     private final AggregateReference aggregate;
-    private final RecipientSnapshot recipient;
+    private RecipientSnapshot recipient;
     private final ChannelPreference channelPreference;
     private final String idempotencyKey;
     private final Instant createdAt;
@@ -192,6 +192,11 @@ public class Notification {
 
         this.status = NotificationStatus.EXPIRED;
         this.updatedAt = now;
+    }
+
+    /** Deja registrado el correo con el que se intenta la entrega. */
+    public void useRecipientEmail(String email) {
+        this.recipient = recipient.withEmail(email);
     }
 
     /**

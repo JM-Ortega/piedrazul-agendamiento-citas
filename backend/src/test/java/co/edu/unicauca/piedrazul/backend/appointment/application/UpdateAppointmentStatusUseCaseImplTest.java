@@ -67,16 +67,21 @@ class UpdateAppointmentStatusUseCaseImplTest {
     class MarkAsAttendedTests {
 
         @Test
-        void shouldChangeStateToAtendidaAndSkipClinicalHistoryWhenDescriptionIsBlank() {
+        void shouldChangeStateToAtendidaAndRegisterClinicalHistoryEvenWhenDescriptionIsBlank() {
             UUID appointmentId = UUID.randomUUID();
-            Appointment appointment = buildScheduledAppointment(UUID.randomUUID(), UUID.randomUUID());
+            UUID idDoctor = UUID.randomUUID();
+            UUID idPatient = UUID.randomUUID();
+            Appointment appointment = buildScheduledAppointment(idDoctor, idPatient);
             when(appointmentRepository.findByIdForUpdate(appointmentId)).thenReturn(appointment);
+            when(doctorConfigConsultPort.getDoctorName(idDoctor)).thenReturn("Dra. Prueba");
 
             useCase.markAsAttended(appointmentId, "   ");
 
             assertThat(appointment.getAppointmentState()).isEqualTo(AppointmentState.ATENDIDA);
             verify(appointmentRepository).save(appointment);
-            verifyNoInteractions(clinicalHistoryPort);
+            // El texto por defecto lo pone el módulo de controles médicos
+            verify(clinicalHistoryPort).registerClinicalHistory(
+                    appointment.getIdAppointment(), idPatient, "Dra. Prueba", "   ", LocalDate.now());
         }
 
         @Test

@@ -11,4 +11,8 @@ public record RecipientSnapshot(
         Locale locale,
         ChannelPreference channelPreference
 ) {
+
+    public RecipientSnapshot withEmail(String newEmail) {
+        return new RecipientSnapshot(recipientId, displayName, phoneE164, newEmail, locale, channelPreference);
+    }
 }

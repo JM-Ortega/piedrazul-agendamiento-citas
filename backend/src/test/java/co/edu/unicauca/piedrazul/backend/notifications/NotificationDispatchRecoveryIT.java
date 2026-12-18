@@ -883,6 +883,9 @@ class NotificationDispatchRecoveryIT extends PostgresIntegrationSupport {
                 new ChannelFallbackPolicy(),
                 new RecipientEmailPolicy(Validation.buildDefaultValidatorFactory().getValidator()),
                 appointmentId -> true,
+                appointmentId -> jdbc.queryForList(
+                        "SELECT recipient_email FROM piedrazul.notification WHERE aggregate_id = ? AND recipient_email IS NOT NULL",
+                        String.class, appointmentId).stream().findFirst(),
                 false,
                 clock
         );

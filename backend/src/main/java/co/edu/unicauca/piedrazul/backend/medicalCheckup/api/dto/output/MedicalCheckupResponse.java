@@ -5,6 +5,7 @@ import java.util.UUID;
 
 public record MedicalCheckupResponse(
         UUID idClinicalHistory,
+        UUID appointmentId,
         LocalDate attendedAt,
         String doctorName,
         String description

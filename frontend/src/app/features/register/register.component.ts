@@ -77,6 +77,18 @@ const CODE_REQUEST_ACCEPTED_MESSAGE =
   'Hemos recibido tu solicitud. Si no recibes el código, podrás solicitar uno nuevo cuando termine el tiempo de espera o comunicarte con la clínica.';
 
 /**
+ * Igual que {@link CODE_REQUEST_ACCEPTED_MESSAGE}, pero indicando el correo
+ * (ya enmascarado por el backend) al que se encoló el envío.
+ */
+function codeRequestAcceptedMessage(
+  maskedEmail: string | null | undefined
+): string {
+  return maskedEmail
+    ? `Hemos recibido tu solicitud. Enviaremos el código a ${maskedEmail}. Si no reconoces este correo o ya no tienes acceso a él, comunícate con la clínica. Si no lo recibes, podrás solicitar uno nuevo cuando termine el tiempo de espera.`
+    : CODE_REQUEST_ACCEPTED_MESSAGE;
+}
+
+/**
  * Textos acordados para los rechazos de la solicitud de código. Se fijan aquí
  * para que el paciente vea siempre el mismo mensaje genérico, sin datos de
  * contacto ni el motivo técnico.
@@ -428,9 +440,11 @@ export class RegisterComponent implements OnInit {
       this.patientService
         .requestLinkUserAccountCode({ identification: this.documentNumber() })
         .subscribe({
-          next: () => {
+          next: (response) => {
             this.isLoading.set(false);
-            this.successMessage.set(CODE_REQUEST_ACCEPTED_MESSAGE);
+            this.successMessage.set(
+              codeRequestAcceptedMessage(response?.maskedEmail)
+            );
             this.step.set(3);
           },
           error: (err: AppError) => this.handleError(err),

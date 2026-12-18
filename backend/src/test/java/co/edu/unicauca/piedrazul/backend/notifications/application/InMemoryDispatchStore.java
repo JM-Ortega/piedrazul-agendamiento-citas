@@ -68,6 +68,15 @@ final class InMemoryDispatchStore implements NotificationDispatchStore {
 
     // ── Consulta ────────────────────────────────────────────────────────
 
+    /** Correo guardado en la notificación de ese agregado: la ficha "sin cambios" de las pruebas. */
+    Optional<String> emailForAggregate(UUID aggregateId) {
+        return notifications.values().stream()
+                .filter(notification -> notification.getAggregate().id().equals(aggregateId))
+                .map(notification -> notification.getRecipient().email())
+                .filter(Objects::nonNull)
+                .findFirst();
+    }
+
     Notification notification(UUID id) {
         return copy(notifications.get(id));
     }
@@ -143,6 +152,10 @@ final class InMemoryDispatchStore implements NotificationDispatchStore {
             if (stored == null || stored.getStatus() != AttemptStatus.PROCESSING) {
                 return WriteResult.OWNERSHIP_LOST;
             }
+        }
+
+        if (write.recipientEmail() != null) {
+            nextNotification.useRecipientEmail(write.recipientEmail());
         }
 
         write.finish().applyTo(nextNotification, nextSchedule, write.retryAt(), write.now());

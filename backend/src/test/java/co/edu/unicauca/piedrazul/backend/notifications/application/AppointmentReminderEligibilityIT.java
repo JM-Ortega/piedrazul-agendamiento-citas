@@ -2,6 +2,7 @@ package co.edu.unicauca.piedrazul.backend.notifications.application;
 
 import co.edu.unicauca.piedrazul.backend.appointment.application.AppointmentChangeEvents;
 import co.edu.unicauca.piedrazul.backend.appointment.application.AppointmentEligibilityService;
+import co.edu.unicauca.piedrazul.backend.appointment.application.AppointmentPatientContactService;
 import co.edu.unicauca.piedrazul.backend.appointment.application.CancelAppointmentUseCaseImpl;
 import co.edu.unicauca.piedrazul.backend.appointment.domain.model.Appointment;
 import co.edu.unicauca.piedrazul.backend.appointment.domain.model.AppointmentState;
@@ -10,6 +11,7 @@ import co.edu.unicauca.piedrazul.backend.appointment.domain.model.SchedulingOrig
 import co.edu.unicauca.piedrazul.backend.appointment.domain.port.input.CancelAppointmentUseCase;
 import co.edu.unicauca.piedrazul.backend.appointment.domain.port.output.AppointmentRepository;
 import co.edu.unicauca.piedrazul.backend.appointment.eligibility.AppointmentEligibility;
+import co.edu.unicauca.piedrazul.backend.appointment.eligibility.AppointmentPatientContact;
 import co.edu.unicauca.piedrazul.backend.appointment.events.AppointmentScheduledEvent;
 import co.edu.unicauca.piedrazul.backend.appointment.infrastructure.mappers.AppointmentMapper;
 import co.edu.unicauca.piedrazul.backend.appointment.infrastructure.persistence.AppointmentJpaRepository;
@@ -35,6 +37,8 @@ import co.edu.unicauca.piedrazul.backend.notifications.infrastructure.persistenc
 import co.edu.unicauca.piedrazul.backend.notifications.infrastructure.persistence.adapter.NotificationScheduleRepositoryAdapter;
 import co.edu.unicauca.piedrazul.backend.notifications.infrastructure.scheduler.ScheduleClaimService;
 import co.edu.unicauca.piedrazul.backend.notifications.infrastructure.template.InMemoryNotificationTemplateProvider;
+import co.edu.unicauca.piedrazul.backend.patients.PatientModuleApi;
+import co.edu.unicauca.piedrazul.backend.patients.api.dto.internal.PatientData;
 import co.edu.unicauca.piedrazul.backend.patients.domain.Patient;
 import co.edu.unicauca.piedrazul.backend.patients.domain.Sex;
 import co.edu.unicauca.piedrazul.backend.patients.infrastructure.persistence.PatientRepository;
@@ -97,6 +101,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         ScheduleClaimService.class,
         AppointmentMapper.class,
         AppointmentEligibilityService.class,
+        AppointmentPatientContactService.class,
         AppointmentReminderEligibilityIT.TestBeans.class
 })
 // Sin transacción envolvente del test: aquí se comprueban fronteras reales.
@@ -112,6 +117,20 @@ class AppointmentReminderEligibilityIT extends PostgresIntegrationSupport {
         @Bean
         AppointmentRepository appointmentRepository(AppointmentJpaRepository jpaRepository, AppointmentMapper mapper) {
             return new AppointmentRepositoryImpl(jpaRepository, mapper);
+        }
+
+        // Del módulo de pacientes solo interesa de dónde sale el correo: la fila real de person.
+        @Bean
+        PatientModuleApi patientModuleApi(JdbcTemplate jdbc) {
+            PatientModuleApi api = org.mockito.Mockito.mock(PatientModuleApi.class);
+            org.mockito.Mockito.when(api.findById(org.mockito.ArgumentMatchers.any())).thenAnswer(call -> {
+                UUID id = call.getArgument(0);
+                return jdbc.query("SELECT email FROM piedrazul.person WHERE id = ?",
+                                (row, i) -> new PatientData(id, null, null, null, null, null, null,
+                                        row.getString("email"), null, null, null), id)
+                        .stream().findFirst();
+            });
+            return api;
         }
 
         @Bean
@@ -141,6 +160,9 @@ class AppointmentReminderEligibilityIT extends PostgresIntegrationSupport {
 
     @Autowired
     private AppointmentRepository appointmentRepository;
+
+    @Autowired
+    private AppointmentPatientContact patientContact;
 
     @Autowired
     private AppointmentJpaRepository appointmentJpaRepository;
@@ -272,6 +294,117 @@ class AppointmentReminderEligibilityIT extends PostgresIntegrationSupport {
         assertThat(email.calls()).isEqualTo(1);
         assertThat(readLog.results()).isEmpty();
         assertState(otp, "ACCEPTED", "SENT");
+    }
+
+    // ── El correo es el de la ficha al enviar, no el de cuando se agendó ─
+
+    @Test
+    void reminderGoesToTheAddressCorrectedAfterScheduling() {
+        Notification reminder = seedReminder();
+        setPatientEmail("corregido@example.test");
+        StubProvider email = accepting();
+
+        dispatcher(email).dispatch(claim());
+
+        assertThat(email.addresses).containsExactly("corregido@example.test");
+        assertState(reminder, "ACCEPTED", "SENT");
+    }
+
+    @Test
+    void reminderScheduledWithAPlaceholderReachesTheRealAddressAddedLater() {
+        Notification reminder = seedReminder();
+        jdbc.update("UPDATE piedrazul.notification SET recipient_email = 'pendiente-1@piedrazul.invalid' WHERE id = ?",
+                reminder.getId());
+        setPatientEmail("real@example.test");
+        StubProvider email = accepting();
+
+        dispatcher(email).dispatch(claim());
+
+        assertThat(email.addresses).containsExactly("real@example.test");
+        assertState(reminder, "ACCEPTED", "SENT");
+    }
+
+    @Test
+    void theAddressActuallyUsedIsWhatStaysRecorded() {
+        Notification reminder = seedReminder();
+        setPatientEmail("corregido@example.test");
+
+        dispatcher(accepting()).dispatch(claim());
+
+        assertThat(recordedEmail(reminder)).isEqualTo("corregido@example.test");
+    }
+
+    @Test
+    void anAddressReplacedByAPlaceholderIsNoLongerUsed() {
+        Notification reminder = seedReminder();
+        setPatientEmail("pendiente-1@piedrazul.invalid");
+        StubProvider email = accepting();
+
+        dispatcher(email).dispatch(claim());
+
+        assertThat(email.calls()).isZero();
+        assertThat(recordedEmail(reminder)).isEqualTo("pendiente-1@piedrazul.invalid");
+        assertThat(attemptError(reminder)).isEqualTo("RECIPIENT_EMAIL_INVALID");
+        assertState(reminder, "FAILED", "FAILED");
+    }
+
+    @Test
+    void anAddressRemovedFromTheRecordDoesNotFallBackToTheOldOne() {
+        Notification reminder = seedReminder();
+        setPatientEmail(null);
+        StubProvider email = accepting();
+
+        dispatcher(email).dispatch(claim());
+
+        assertThat(email.calls()).isZero();
+        assertThat(recordedEmail(reminder)).isEmpty();
+        assertThat(attemptError(reminder)).isEqualTo("RECIPIENT_EMAIL_MISSING");
+        assertState(reminder, "FAILED", "FAILED");
+    }
+
+    @Test
+    void aRetryUsesTheAddressThatIsCurrentAtTheTimeOfTheRetry() {
+        Notification reminder = seedReminder();
+        StubProvider email = StubProvider.email(() -> outcome(DeliveryOutcome.RETRYABLE))
+                .then(() -> outcome(DeliveryOutcome.ACCEPTED));
+        NotificationDispatcherService dispatcher = dispatcher(email);
+
+        dispatcher.dispatch(claim());
+        setPatientEmail("corregido@example.test");
+        makeRetryDue(reminder);
+        dispatcher.dispatch(claim());
+
+        assertThat(email.addresses).containsExactly("sintetico@example.test", "corregido@example.test");
+        assertThat(recordedEmail(reminder)).isEqualTo("corregido@example.test");
+    }
+
+    @Test
+    void ifTheCurrentAddressCannotBeReadNothingIsSent() {
+        Notification reminder = seedReminder();
+        StubProvider email = accepting();
+        NotificationDispatcherService dispatcher = new NotificationDispatcherService(
+                steps, new ProviderRegistry(List.of(email)),
+                new TemplateRenderer(new InMemoryNotificationTemplateProvider()),
+                new RetryPolicy(), new ChannelFallbackPolicy(),
+                new RecipientEmailPolicy(DispatchTestSupport.VALIDATOR), eligibility,
+                id -> {
+                    throw new IllegalStateException("lectura sintética fallida");
+                },
+                false, Clock.systemUTC());
+
+        dispatcher.dispatch(claim());
+
+        assertThat(email.calls()).isZero();
+        assertThat(attemptStatuses(reminder)).isEmpty();
+        assertThat(recordedEmail(reminder)).isEqualTo("sintetico@example.test");
+        assertState(reminder, "FAILED", "FAILED");
+        assertNoReplay(reminder);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(value = NotificationType.class, names = {"APPOINTMENT_CANCELLED", "APPOINTMENT_RESCHEDULED", "OTP_CODE"})
+    void onlyTheReminderReadsTheCurrentAddress(NotificationType type) {
+        assertThat(type.usesCurrentPatientEmail()).isFalse();
     }
 
     // ── Antes de la entrega ─────────────────────────────────────────────
@@ -909,6 +1042,20 @@ class AppointmentReminderEligibilityIT extends PostgresIntegrationSupport {
                 state.name(), appointment.getIdAppointment());
     }
 
+    private void setPatientEmail(String email) {
+        jdbc.update("UPDATE piedrazul.person SET email = ? WHERE id = ?", email, appointment.getIdPatient());
+    }
+
+    private String recordedEmail(Notification notification) {
+        return jdbc.queryForObject("SELECT recipient_email FROM piedrazul.notification WHERE id = ?",
+                String.class, notification.getId());
+    }
+
+    private String attemptError(Notification notification) {
+        return jdbc.queryForObject("SELECT error_code FROM piedrazul.notification_attempts WHERE notification_id = ?",
+                String.class, notification.getId());
+    }
+
     private String appointmentRow() {
         return jdbc.queryForObject("SELECT state_code FROM piedrazul.appointment WHERE id = ?",
                 String.class, appointment.getIdAppointment());
@@ -1031,6 +1178,7 @@ class AppointmentReminderEligibilityIT extends PostgresIntegrationSupport {
                 new ChannelFallbackPolicy(),
                 new RecipientEmailPolicy(DispatchTestSupport.VALIDATOR),
                 appointmentEligibility,
+                patientContact,
                 false,
                 Clock.fixed(Instant.now(), ZoneOffset.UTC)
         );

@@ -1,4 +1,4 @@
-<div class="bg-white rounded-2xl shadow-md px-6 py-3">
+<div class="bg-white rounded-2xl shadow-md px-4 sm:px-6 py-3">
   <!-- Encabezado -->
   <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
     <h5 class="flex items-center gap-2 text-2sm font-semibold text-[#163c63]">
@@ -46,23 +46,25 @@
         <thead>
           <tr class="bg-[#d9e9f8]/40">
             <th
-              class="text-left px-4 py-1 text-[#163c63] text-base rounded-l-xl"
+              class="text-left px-2 sm:px-4 py-1 text-[#163c63] text-base rounded-l-xl"
             >
               Fecha
             </th>
-            <th class="text-left px-4 py-1 text-[#163c63] text-base">Hora</th>
+            <th class="text-left px-2 sm:px-4 py-1 text-[#163c63] text-base">
+              Hora
+            </th>
             <th
-              class="text-left px-4 py-1 text-[#163c63] text-base hidden sm:table-cell"
+              class="text-left px-2 sm:px-4 py-1 text-[#163c63] text-base hidden sm:table-cell"
             >
               Médico
             </th>
             <th
-              class="text-left px-4 py-1 text-[#163c63] text-base hidden md:table-cell"
+              class="text-left px-2 sm:px-4 py-1 text-[#163c63] text-base hidden md:table-cell"
             >
               Especialidad
             </th>
             <th
-              class="text-left px-4 py-1 text-[#163c63] text-base rounded-r-xl"
+              class="text-left px-2 sm:px-4 py-1 text-[#163c63] text-base rounded-r-xl"
             >
               Estado
             </th>
@@ -80,19 +82,20 @@
               [class.opacity-60]="apt.appointmentState === 'CANCELADA'"
               [style.animation-delay.ms]="idx * 45"
             >
-              <td class="px-4 py-2">
+              <td class="px-2 sm:px-4 py-2">
                 <div class="flex items-center gap-2">
                   <svg
                     lucideCalendar
                     [size]="16"
                     class="text-gray-400 shrink-0"
                   ></svg>
-                  <span class="text-gray-700 text-sm font-medium">{{
-                    formatDate(apt.date)
-                  }}</span>
+                  <span
+                    class="text-gray-700 text-sm font-medium whitespace-nowrap"
+                    >{{ formatDate(apt.date) }}</span
+                  >
                 </div>
               </td>
-              <td class="px-4 py-2">
+              <td class="px-2 sm:px-4 py-2">
                 <div class="flex items-center gap-2">
                   <svg
                     lucideClock
@@ -104,13 +107,17 @@
                   }}</span>
                 </div>
               </td>
-              <td class="px-4 py-2 text-gray-700 text-sm hidden sm:table-cell">
+              <td
+                class="px-2 sm:px-4 py-2 text-gray-700 text-sm hidden sm:table-cell"
+              >
                 {{ apt.doctorName }}
               </td>
-              <td class="px-4 py-2 text-gray-700 text-sm hidden md:table-cell">
+              <td
+                class="px-2 sm:px-4 py-2 text-gray-700 text-sm hidden md:table-cell"
+              >
                 {{ apt.specialty | formato }}
               </td>
-              <td class="px-4 py-2">
+              <td class="px-2 sm:px-4 py-2">
                 <span
                   [class]="
                     'inline-block px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ' +

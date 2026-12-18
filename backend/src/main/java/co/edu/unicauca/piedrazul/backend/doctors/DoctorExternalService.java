@@ -20,6 +20,9 @@ public interface DoctorExternalService {
     // Retorna el nombre de todos los doctores
     Map<UUID, String> getDoctorNamesByIds();
 
+    // Nombre(s) de pila de los doctores, sin apellidos. Omite ids inexistentes o sin nombre.
+    Map<UUID, String> getDoctorFirstNames(Collection<UUID> doctorIds);
+
     Map<UUID, List<SpecialtyCode>> findSpecialtiesByPersonIds(Collection<UUID> personIds);
 
     Map<UUID, Integer> bookingWindowWeeksByDoctorIds(List<UUID> doctorIds);

@@ -1,32 +1,15 @@
 <div class="min-h-screen bg-blue-50 py-5 px-4 md:px-8">
   <div class="max-w-[1600px] mx-auto space-y-5">
     <!-- Header -->
-    <div
-      class="bg-linear-to-r from-[#163c63] to-[#215c98] text-white rounded-xl px-7 py-5 shadow-md"
+    <app-page-banner
+      heading="Gestión de Usuarios Activos"
+      description="Administre médicos y agendadores del sistema"
+      actionLabel="Crear Usuario"
+      (action)="navigateToCreate()"
     >
-      <div
-        class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-      >
-        <div>
-          <h1 class="text-2xl font-bold flex items-center gap-3">
-            <svg lucideUsers [size]="28"></svg>
-            Gestión de Usuarios Activos
-          </h1>
-          <p class="text-[#a7c9ec] text-base mt-1.5">
-            Administre médicos y agendadores del sistema
-          </p>
-        </div>
-        <app-button
-          variant="secondary"
-          class="shrink-0"
-          extraClass="!border-0 !bg-white hover:!bg-[#d9e9f8] !text-[#215c98] !px-5 !py-2.5 !rounded-lg !text-base"
-          (buttonClick)="navigateToCreate()"
-        >
-          <svg lucideUserPlus [size]="20"></svg>
-          Crear Usuario
-        </app-button>
-      </div>
-    </div>
+      <svg icon lucideUsers [size]="28"></svg>
+      <svg actionIcon lucideUserPlus [size]="20"></svg>
+    </app-page-banner>
 
     <!-- Statistics -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">

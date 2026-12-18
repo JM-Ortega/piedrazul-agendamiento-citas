@@ -22,13 +22,12 @@ import {
   ToastType,
 } from '../../../designSystem/molecules/toastMessage/toast.component';
 import { ConfirmModalComponent } from '../../../designSystem/organisms/confirmModal/confirmModal.component';
-import { toIsoDateString } from '../../../shared/helpers/transformDateLocal';
 import { MedicalRecord } from '../../../shared/models/dtos/medicalRecord.dto';
 import { UnscheduledAttention } from '../../../shared/models/dtos/unscheduledAttention.dto';
 import { AppError } from '../../../shared/models/interfaces/apiError.model';
 import { Patient } from '../../../shared/models/interfaces/patient.model';
 import { ClinicalHistoryListComponent } from '../components/clinicalHistoryList/clinicalHistoryList.component';
-import { PatientInfoCardComponent } from '../components/patientInfoCard/patientInfoCard.component';
+import { PatientInfoCardComponent } from '../../../designSystem/organisms/patientInfoCard/patientInfoCard.component';
 
 type MedicalHistoryContext = 'scheduled' | 'unscheduled';
 
@@ -55,11 +54,12 @@ export class DoctorMedicalHistoryComponent
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   readonly doctorService = inject(DoctorService);
-  private readonly today = toIsoDateString(new Date());
 
   // ── Constantes ────────────────────────────────────────────────────────────
   /** Longitud máxima permitida para la observación de la historia clínica. */
   readonly OBSERVATION_MAX_LENGTH = 700;
+  /** Texto que el backend guarda cuando la atención se registra sin observación. */
+  private readonly DEFAULT_OBSERVATION = 'Sin observación';
   private readonly UNSCHEDULED_CONTEXT_KEY =
     'doctor-unscheduled-attention-context';
 
@@ -124,12 +124,12 @@ export class DoctorMedicalHistoryComponent
           !this.editObservationInitialized() &&
           records.length > 0
         ) {
-          const todaysRecord = this.findTodaysRecord(records);
-          if (!todaysRecord) return;
+          const appointmentRecord = this.findAppointmentRecord(records);
+          if (!appointmentRecord) return;
 
-          this.editingRecordId.set(todaysRecord.idClinicalHistory);
+          this.editingRecordId.set(appointmentRecord.idClinicalHistory);
           this.newObservation.set(
-            todaysRecord.description.slice(0, this.OBSERVATION_MAX_LENGTH)
+            this.editableObservation(appointmentRecord.description)
           );
           this.editObservationInitialized.set(true);
         }
@@ -240,11 +240,17 @@ export class DoctorMedicalHistoryComponent
     }
   }
 
-  /** Busca, en una página de registros, el correspondiente a la fecha de hoy. */
-  private findTodaysRecord(
+  /** Busca, en una página de registros, el control médico de la cita que se está editando. */
+  private findAppointmentRecord(
     records: MedicalRecord[]
   ): MedicalRecord | undefined {
-    return records.find((r) => r.attendedAt?.slice(0, 10) === this.today);
+    return records.find((r) => r.appointmentId === this.idAppointment());
+  }
+
+  /** Deja el campo vacío si el control solo tiene el texto por defecto del backend. */
+  private editableObservation(description: string): string {
+    if (description === this.DEFAULT_OBSERVATION) return '';
+    return description.slice(0, this.OBSERVATION_MAX_LENGTH);
   }
 
   // ── Observación clínica ───────────────────────────────────────────────────
@@ -277,7 +283,7 @@ export class DoctorMedicalHistoryComponent
     const idCheckUp = this.editingRecordId();
     if (!idCheckUp) {
       this.saveError.set(
-        'No se puede guardar: no hay un control médico de hoy para editar.'
+        'No se puede guardar: no hay un control médico de esta cita para editar.'
       );
       return;
     }
