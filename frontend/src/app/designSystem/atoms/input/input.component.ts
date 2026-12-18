@@ -71,6 +71,14 @@ export class InputComponent implements ControlValueAccessor {
   @Input() wrapperClass = '';
   @Input() invalidCharsMessage?: string;
 
+  // ── ARIA opcional (p. ej. combobox con autocompletado) ─
+  @Input() role?: string;
+  @Input() ariaExpanded?: boolean;
+  @Input() ariaControls?: string;
+  @Input() ariaActivedescendant?: string | null;
+  @Input() ariaAutocomplete?: 'none' | 'inline' | 'list' | 'both';
+  @Input() ariaHaspopup?: 'listbox' | 'menu' | 'dialog' | 'true';
+
   // ── Reglas de sanitización ─────────────────────────────
   @Input() sanitize: SanitizeRule = 'none';
   @Input() customPattern?: RegExp;
@@ -91,6 +99,7 @@ export class InputComponent implements ControlValueAccessor {
   @Output() inputChange = new EventEmitter<Event>();
   @Output() inputBlur = new EventEmitter<FocusEvent>();
   @Output() inputFocus = new EventEmitter<FocusEvent>();
+  @Output() inputKeydown = new EventEmitter<KeyboardEvent>();
   @Output() internalErrorChange = new EventEmitter<string>();
 
   get hostClasses(): string {
@@ -247,6 +256,10 @@ export class InputComponent implements ControlValueAccessor {
 
   handleFocus(event: FocusEvent): void {
     this.inputFocus.emit(event);
+  }
+
+  handleKeydown(event: KeyboardEvent): void {
+    this.inputKeydown.emit(event);
   }
 
   private applySanitization(raw: string): string {
