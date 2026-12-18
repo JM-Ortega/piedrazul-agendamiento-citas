@@ -3,6 +3,7 @@ package co.edu.unicauca.piedrazul.backend.patients.application;
 import co.edu.unicauca.piedrazul.backend.patients.api.dto.internal.PatientData;
 import co.edu.unicauca.piedrazul.backend.patients.api.dto.internal.UpdatePatientCommand;
 import co.edu.unicauca.piedrazul.backend.patients.domain.Patient;
+import co.edu.unicauca.piedrazul.backend.patients.domain.PatientEmailPolicy;
 import co.edu.unicauca.piedrazul.backend.patients.domain.PatientRegistrationPolicy;
 import co.edu.unicauca.piedrazul.backend.patients.exception.InvalidPatientDataException;
 import co.edu.unicauca.piedrazul.backend.patients.exception.PatientNotFoundException;
@@ -82,6 +83,12 @@ public class PatientUpdateService {
 
         PersonSummary person = personExternalService.findByUserId(userId)
                 .orElseThrow(() -> new PatientNotFoundException(userId));
+
+        // Solo se rechaza si lo cambia: el que le haya puesto el personal no le impide editar lo demás.
+        if (!PatientEmailPolicy.isAllowedForSelfService(command.email())
+                && !command.email().equalsIgnoreCase(person.email())) {
+            throw new InvalidPatientDataException(PatientEmailPolicy.REAL_EMAIL_MESSAGE);
+        }
 
         return update(person.id(), command.withDocument(person.identificationType(), person.identification()));
     }

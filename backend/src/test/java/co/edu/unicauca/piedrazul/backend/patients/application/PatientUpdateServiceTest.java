@@ -390,4 +390,37 @@ class PatientUpdateServiceTest {
 
         verifyNoInteractions(finalizer, userModuleApi);
     }
+
+    // ---- correo de relleno en la edición propia --------------------------------
+
+    private UpdatePatientCommand ownCommand(String email, String phone) {
+        return new UpdatePatientCommand(
+                null, null, "Ana", "Ruiz", phone, email, PatientSex.FEMENINO, ADULT_BIRTH, null);
+    }
+
+    @Test
+    void ownEditCannotChangeTheEmailToAnInvalidDomain() {
+        when(personExternalService.findByUserId(USER_ID))
+                .thenReturn(Optional.of(person(USER_ID, IdentificationType.CEDULA, DOCUMENT)));
+
+        assertThatThrownBy(() -> service.updateOwnPatient(
+                USER_ID, ownCommand("ana@Piedrazul.INVALID", "3001234567")))
+                .isInstanceOf(InvalidPatientDataException.class)
+                .hasMessageContaining(".invalid");
+
+        verifyNoInteractions(finalizer, userModuleApi);
+    }
+
+    @Test
+    void ownEditKeepsAnInvalidEmailSetByTheStaff() {
+        PersonSummary stored = new PersonSummary(ID, USER_ID, IdentificationType.CEDULA, DOCUMENT,
+                "Ana", "Ruiz", "3001234567", DOCUMENT + "@piedrazul.invalid");
+        when(personExternalService.findByUserId(USER_ID)).thenReturn(Optional.of(stored));
+        givenStored(stored, ADULT_BIRTH, null);
+        givenFinalizerReturns();
+
+        service.updateOwnPatient(USER_ID, ownCommand(DOCUMENT + "@piedrazul.invalid", "3119998877"));
+
+        verify(finalizer).apply(eq(ID), any(), any(), any(), any(), any());
+    }
 }

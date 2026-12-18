@@ -49,6 +49,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/patients/link-user-account/confirm").permitAll()
                         .requestMatchers(HttpMethod.GET,"/api/patients/document-types").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/patients/gender-types").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/user/email-domains").permitAll()
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2

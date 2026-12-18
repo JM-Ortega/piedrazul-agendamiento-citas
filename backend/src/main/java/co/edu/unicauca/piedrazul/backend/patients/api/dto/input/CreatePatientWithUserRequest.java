@@ -4,6 +4,7 @@ import co.edu.unicauca.piedrazul.backend.jackson.normalization.NormalizeName;
 import co.edu.unicauca.piedrazul.backend.jackson.sanitization.Sanitize;
 import co.edu.unicauca.piedrazul.backend.jackson.validation.ValidDocument;
 import co.edu.unicauca.piedrazul.backend.patients.api.PatientSex;
+import co.edu.unicauca.piedrazul.backend.patients.domain.PatientEmailPolicy;
 import co.edu.unicauca.piedrazul.backend.shared.enums.IdentificationType;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -54,6 +55,8 @@ public class CreatePatientWithUserRequest {
     private String phone;
 
     @Email(message = "El correo no tiene un formato válido")
+    @Pattern(regexp = PatientEmailPolicy.REAL_EMAIL_REGEX, flags = Pattern.Flag.CASE_INSENSITIVE,
+            message = PatientEmailPolicy.REAL_EMAIL_MESSAGE)
     @Size(max = 120, message = "El correo no puede superar los 120 caracteres")
     @Sanitize
     private String email;
