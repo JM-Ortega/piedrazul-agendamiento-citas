@@ -25,22 +25,8 @@ public class AppointmentExceptionHandler extends BaseExceptionHandler {
             MethodArgumentNotValidException ex,
             HttpServletRequest request
     ) {
-        String detail = ex.getBindingResult()
-                .getFieldErrors()
-                .stream()
-                .map(error -> error.getField() + ": " + error.getDefaultMessage())
-                .findFirst()
-                .orElse("Error de validación");
-
-        log.warn("Erro de validación: {}", detail);
-        return buildProblem(
-                HttpStatus.BAD_REQUEST,
-                "Error de validación",
-                detail,
-                "appointment",
-                "VALIDATION_ERROR",
-                request
-        );
+        log.warn("Error de validación en appointment");
+        return buildValidationProblem(ex, request, "appointment");
     }
 
     @ExceptionHandler(RuntimeException.class)

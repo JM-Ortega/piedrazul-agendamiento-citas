@@ -18,25 +18,25 @@ import java.time.LocalDate;
  */
 public class ConfirmLinkUserAccountRequest {
 
-    @NotBlank
-    @Size(max = 12)
-    @Pattern(regexp = "^[A-Za-z0-9._-]{5,30}$")
+    @NotBlank(message = "El número de documento es obligatorio")
+    @Size(max = 12, message = "El número de documento debe tener entre 5 y 12 caracteres (letras, números, puntos o guiones)")
+    @Pattern(regexp = "^[A-Za-z0-9._-]{5,30}$", message = "El número de documento debe tener entre 5 y 12 caracteres (letras, números, puntos o guiones)")
     @Sanitize
     private String identification;
 
-    @NotBlank
-    @Pattern(regexp = "^[A-Za-z0-9]{4,12}$")
+    @NotBlank(message = "El código de verificación es obligatorio")
+    @Pattern(regexp = "^[A-Za-z0-9]{4,12}$", message = "El código de verificación debe tener entre 4 y 12 letras o números")
     @Sanitize
     private String code;
 
-    @Size(min = 6, max = 100)
+    @Size(min = 6, max = 100, message = "La contraseña debe tener entre 6 y 100 caracteres")
     private String password;
 
     private PatientSex sex;
 
     private LocalDate birthDate;
 
-    @Pattern(regexp = "^[0-9]{10}$")
+    @Pattern(regexp = "^[0-9]{10}$", message = "El teléfono del acudiente debe tener 10 dígitos")
     @Sanitize
     private String guardianPhone;
 
