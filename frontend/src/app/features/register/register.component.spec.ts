@@ -574,6 +574,80 @@ describe('RegisterComponent', () => {
       expect(text()).toContain('El código venció');
       expect(keycloak.loginCalls).toEqual([]);
     });
+    describe('reenvío del código', () => {
+      beforeEach(() => vi.useFakeTimers());
+      afterEach(() => vi.useRealTimers());
+
+      const resend = () => button('Reenviar código')!;
+      /** Avanza el reloj simulado y refresca la vista. */
+      const wait = (ms: number) => {
+        vi.advanceTimersByTime(ms);
+        fixture.detectChanges();
+      };
+
+      it('el botón muestra la cuenta regresiva y solo se habilita al terminar el minuto', () => {
+        reachStep3(FOUND);
+
+        expect(resend().disabled).toBe(true);
+        expect(resend().textContent).toContain('Reenviar código (60 s)');
+
+        wait(59_000);
+        expect(resend().textContent).toContain('(1 s)');
+        expect(resend().disabled).toBe(true);
+
+        wait(1_000);
+        expect(resend().disabled).toBe(false);
+        expect(resend().textContent).not.toContain(' s)');
+      });
+
+      it('reenviar pide otro código, borra el escrito, reinicia la espera y avisa', () => {
+        reachStep3(FOUND);
+        wait(60_000);
+        patients.requestCode$ = of({ maskedEmail: 'ju***@gmail.com' });
+        component.onVerificationCodeChange('111111');
+
+        click('Reenviar código');
+
+        expect(patients.calls.map((c) => c.method)).toEqual([
+          'pedir código',
+          'pedir código',
+        ]);
+        expect(component.verificationCode()).toBe('');
+        expect(resend().disabled).toBe(true);
+        expect(text()).toContain('Enviaremos el código a ju***@gmail.com.');
+        expect(text()).toContain('Solicitamos un nuevo código.');
+      });
+
+      it('si el reenvío falla muestra el error y permite reintentar de inmediato', () => {
+        reachStep3(NEEDS_ROLE);
+        wait(60_000);
+        patients.requestCode$ = throwError(() => ({
+          errorCode: 'VERIFICATION_DELIVERY_UNAVAILABLE',
+          message: 'SES caído',
+        }));
+
+        click('Reenviar código');
+
+        expect(text()).toContain(
+          'El servicio de envío de códigos no está disponible temporalmente.'
+        );
+        expect(text()).not.toContain('SES');
+        expect(resend().disabled).toBe(false);
+      });
+
+      it('volver al paso 2 y continuar antes del minuto no pide otro código', () => {
+        reachStep3(FOUND);
+        wait(20_000);
+
+        click('Atrás');
+        fillPassword();
+        click('Continuar');
+
+        expect(component.step()).toBe(3);
+        expect(patients.calls.map((c) => c.method)).toEqual(['pedir código']);
+        expect(resend().textContent).toContain('(40 s)');
+      });
+    });
   });
 
   it('Atrás retrocede un paso limpiando las contraseñas y desde el paso 1 vuelve al inicio', () => {
