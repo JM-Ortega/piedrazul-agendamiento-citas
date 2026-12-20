@@ -7,7 +7,7 @@ en `infra/terraform/modules/`.
 ## Qué despliega
 
 - **Firewall** — Reglas de entrada y salida en Hetzner Cloud
-- **Servidor** — VPS Ubuntu 24.04 en Hetzner Falkenstein (fsn1), cx33
+- **Servidor** — VPS Ubuntu 24.04 en Hetzner Falkenstein (fsn1), cx33, con respaldos automáticos de Hetzner (ver [Respaldos automáticos del servidor](#respaldos-automáticos-del-servidor))
 - **DNS** — Registros A y CNAME en Cloudflare para los tres subdominios
 - **Pages** — Proyecto de Cloudflare Pages del frontend Angular, de subida directa (sin integración Git ni previews automáticas), con dominio propio
 - **Ajustes de zona** — Configuración TLS/HTTPS de la zona de Cloudflare
@@ -68,6 +68,100 @@ El stack del servidor se define en `infra/compose/prod.yml` (que incluye `db.yml
 
 - El módulo de firewall habilita ICMP entrante por defecto (`enable_icmp = true`)
   y este root module no lo modifica.
+
+## Respaldos automáticos del servidor
+
+**Declarado.** `modules/hetzner/server/main.tf` declara `backups = true` en `hcloud_server.main`,
+fijo y sin variable: es un requisito de producción, no una opción. El proveedor (`hcloud` 1.60.1)
+asume `false` si el argumento se omite, lee el estado real de los respaldos al refrescar y
+planifica su desactivación como una actualización en sitio. Por eso el atributo no se omite, no
+se excluye del ciclo de vida (`ignore_changes`) y no se configura `backup_window` (Hetzner asigna
+la ventana y el proveedor la trata como solo lectura).
+
+**Observado (no verificable desde el repositorio).** Los respaldos se habilitaron a mano en la
+consola de Hetzner antes de declararlos. Se espera que un servidor con los respaldos ya
+habilitados no produzca ninguna mutación al aplicar esta declaración, pero esa expectativa
+deriva del código del proveedor y de la documentación de Hetzner, no de un plan real: un primer
+plan de producción sin cambios sobre el servidor la confirmaría, sin ejercitar la política de
+admisión descrita abajo. Qué falta verificar en vivo (continuidad de las copias, compatibilidad
+de la evidencia con el JSON real y restauración) está en *Pendiente de verificación en vivo* de
+[`instalacion-nueva.md`](../../../../docs/operations/runbooks/instalacion-nueva.md).
+
+### Qué ofrece y qué no
+
+- Copias **diarias del disco del servidor**, en una ventana que asigna Hetzner (no se elige),
+  con **siete ranuras rotativas**: al llenarse, la copia nueva reemplaza a la más antigua.
+- Coste adicional: **20 %** del precio del plan del servidor.
+- **No incluyen** volúmenes de Hetzner adjuntos al servidor (hoy el repositorio no declara
+  ninguno).
+- Hetzner recomienda apagar el servidor para garantizar la consistencia del disco; con el
+  servidor encendido **no la garantiza**. Esta cadena no apaga el servidor para respaldarlo, así
+  que una imagen puede contener PostgreSQL en un estado que requiera recuperación de
+  transacciones, o con escrituras a medio completar.
+- Están ligadas al servidor y no se pueden proteger contra borrado: **desactivar los respaldos
+  elimina de inmediato todas las imágenes**, y **borrar el servidor las elimina con él**. Un
+  reemplazo del servidor (Run P) las pierde: el servidor nuevo nace con los respaldos
+  habilitados (esta declaración) y sin imágenes hasta su primera copia diaria. Convertir una
+  imagen en *snapshot* la conserva fuera de ese ciclo (operación manual, con su propio coste).
+- Son **infraestructura**, no respaldos lógicos de PostgreSQL: no sustituyen el `pg_dump`
+  copiado fuera del servidor ni ofrecen custodia fuera de Hetzner, un objetivo de recuperación
+  verificado ni recuperación a un punto en el tiempo. El estado de los respaldos lógicos está en
+  [`recuperar-keycloak.md`](../../../../docs/operations/runbooks/recuperar-keycloak.md) (párrafo *Estado de los respaldos de PostgreSQL*).
+  **La restauración desde una imagen de Hetzner no se ha probado.**
+
+### Qué exige la cadena de producción
+
+La cadena rechaza, antes de la segunda aprobación y otra vez justo antes de confirmar el Apply,
+un saved plan cuyo servidor resultante no tenga los respaldos habilitados. La evidencia sale del
+mismo saved plan que se aplicaría (`production-stage.sh`, `hcp-state.sh`):
+
+| Acción sobre el servidor | Evidencia de `backups` | Resultado |
+|---|---|---|
+| Actualización | `true → true` o `false → true` | admitida (con los demás controles) |
+| Actualización | `true → false` | rechazada: desactivación (elimina las imágenes) |
+| Actualización | `false → false` | rechazada: la configuración los deja deshabilitados |
+| Actualización | ausente, nula, desconocida o inválida | rechazada: sin evidencia suficiente |
+| Creación o reemplazo | servidor resultante con `true` conocido | conserva su autorización (solo Run P) |
+| Creación o reemplazo | `false`, desconocido o ausente | rechazada |
+| Destrucción | cualquiera | rechazada (como antes) |
+| Sin cambios en el servidor | no aplica | sin cambios |
+
+El rechazo descarta el saved plan y no solicita el Apply. No hay variable, `break-glass` ni
+autorización excepcional para desactivarlos: desactivarlos de forma intencional exige un cambio
+revisado de esta política en el repositorio. La revisión del plan muestra la transición
+(`backups`: `true` → `false`) cuando es un booleano conocido. **No cubre** operaciones directas en
+Hetzner, un `terraform apply` local ni una confirmación en la UI de HCP, y **no protege** frente
+al reemplazo o la destrucción del servidor: evitar esas operaciones fuera de la cadena.
+
+### Verificar que existen (operador autorizado, solo lectura)
+
+En la consola de Hetzner (proyecto de Piedrazul → servidor → *Backups*) debe figurar la opción
+habilitada y las copias disponibles con su fecha: una por día, hasta siete. Un servidor sin
+respaldos no los muestra. La API de Hetzner expone lo mismo (`backup_window` del servidor no
+vacío e imágenes de tipo `backup` ligadas a él). Esta verificación no cambia nada; no crear,
+convertir ni borrar copias como parte de ella.
+
+### Restaurar (destructivo)
+
+Hetzner ofrece dos caminos: **reconstruir** el servidor existente con una imagen (*rebuild*), que
+**sobrescribe todo su disco** y pierde lo escrito después de esa copia, o **crear un servidor
+nuevo** a partir de ella, que no toca el de producción pero queda fuera de Terraform y de su
+cadena. Antes de cualquiera de los dos: confirmar que existe un respaldo lógico reciente y
+verificado fuera del servidor, tratar el servidor nuevo con el mismo cuidado que producción y
+eliminarlo al terminar.
+
+Un servidor restaurado desde una imagen de producción **no es un entorno aislado**: puede
+conservar los datos clínicos, las credenciales de producción, servicios que arrancan solos y la
+configuración de servicios externos. Una restauración de prueba exige establecer el aislamiento
+antes de que la carga restaurada pueda exponer información clínica o interactuar con sistemas de
+producción; este documento no define cómo.
+
+### Datos sensibles
+
+Cada imagen contiene el disco completo: datos clínicos, credenciales y demás secretos de operación
+del servidor. Quien accede al proyecto de Hetzner con permisos sobre ellas accede a todo eso:
+restringir ese acceso, no copiar imágenes a otros proyectos ni cuentas sin necesidad, y eliminar
+los servidores o *snapshots* derivados cuando dejen de hacer falta.
 
 ## Estructura de archivos
 

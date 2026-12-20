@@ -240,14 +240,27 @@ anterior a una migración solo es posible restaurando un respaldo tomado antes, 
 cadena.
 
 **Estado de los respaldos de PostgreSQL (producción).** La base (aplicación y Keycloak, en la misma
-instancia) persiste en un volumen de Docker, que **no es un respaldo**. Existen puntos de recuperación
-tomados a mano con `pg_dump` en formato custom, copiados fuera del servidor, verificados y
-restaurados con éxito en entornos aislados (el más reciente con PostgreSQL 16.16, comprobando
-datos, esquema, privilegios, restricciones, Flyway e información de Keycloak). Límites: no hay
-respaldos periódicos automáticos ni un procedimiento de restauración documentado aquí; un volcado en
-línea no da pérdida de datos cero (se pierde lo escrito después); y no está demostrada la custodia
-independiente de todas las credenciales necesarias para recuperar. Una restauración aislada
-exitosa no garantiza otros escenarios de recuperación.
+instancia) persiste en un volumen de Docker, que **no es un respaldo**. Existen dos mecanismos
+distintos:
+
+- **Respaldos lógicos con `pg_dump`** en formato custom, tomados a mano, copiados fuera del
+  servidor, verificados y restaurados con éxito en entornos aislados (el más reciente con
+  PostgreSQL 16.16, el 2026-11-22, comprobando datos, esquema, privilegios, restricciones, Flyway e
+  información de Keycloak). Límites: no hay respaldos lógicos periódicos automáticos ni un
+  procedimiento de restauración documentado aquí; un volcado en línea no da pérdida de datos cero
+  (se pierde lo escrito después); y no está demostrada la custodia independiente de todas las
+  credenciales necesarias para recuperar. Una restauración aislada exitosa no garantiza otros
+  escenarios de recuperación.
+- **Respaldos automáticos de Hetzner**: copias diarias del disco completo del servidor, declaradas
+  en Terraform (contrato, retención, coste, verificación y restauración en
+  [`infra/terraform/live/prod/README.md`](../../../infra/terraform/live/prod/README.md#respaldos-automáticos-del-servidor)).
+  Son infraestructura, no un respaldo de la base: con el servidor encendido no garantizan la
+  consistencia de PostgreSQL, viven en Hetzner (sin custodia independiente) y **su restauración no
+  se ha probado**; la restauración aislada de los respaldos lógicos no demuestra la de estos.
+  Restaurarlos sobre el servidor existente (*rebuild*) sobrescribe todo el disco, incluidas la
+  base y Keycloak, y pierde lo escrito después de la copia. Ante la duda sobre la base, el punto
+  de recuperación verificado sigue siendo el respaldo lógico. Las imágenes contienen datos
+  clínicos y secretos de operación: se protegen como el servidor.
 
 **Si Keycloak no arranca o no migra**: converge falla en `Levantar Keycloak sobre la base ya
 inicializada` (espera hasta `kc_start_timeout`, 600 s) y el workflow no llega a la verificación

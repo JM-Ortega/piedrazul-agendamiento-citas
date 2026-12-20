@@ -8,6 +8,13 @@ resource "hcloud_server" "main" {
   # Asociación de firewalls definidos en infraestructura
   firewall_ids = var.firewall_ids
 
+  # Respaldos automáticos diarios de Hetzner (7 ranuras, +20 % del precio del servidor).
+  # Es un requisito de producción, no una opción: el proveedor asume false si se omite y
+  # un plan con backups = false desactivaría los respaldos, lo que elimina de inmediato
+  # todas las imágenes existentes. La cadena de producción rechaza ese plan
+  # (production-stage.sh, backups-gate). No excluir este atributo del ciclo de vida.
+  backups = true
+
   # Bootstrap inicial del servidor usando cloud-init (template de Terraform)
   user_data = templatefile("${path.module}/../../shared/templates/cloud-init.tftpl", {
     ssh_public_keys    = var.ssh_public_keys

@@ -197,6 +197,18 @@ Todo ocurre en el run de GitHub; el operador no necesita abrir HCP.
    el saved plan no se aplica. Si corresponde, **aprueba el environment** del job
    *Producción*: esa segunda aprobación autoriza aplicar **ese** saved plan. En Run P no autoriza
    nada más: el run termina sin tocar el servidor.
+
+   **Respaldos automáticos de Hetzner.** Un saved plan que actualiza, crea o reemplaza el servidor
+   sin dejar los respaldos habilitados de forma comprobable (los desactiva, la configuración los
+   deja en `false` o falta la evidencia en el plan) lo rechaza la cadena antes de la segunda
+   aprobación y otra vez antes de confirmar; el saved plan se descarta. Si el servidor no cambia,
+   no se evalúa. **Un reemplazo del servidor elimina los respaldos del
+   servidor anterior**: no se trasladan al nuevo, que empieza sin imágenes hasta su primera copia
+   diaria (el plan lo advierte en el log del job *Plan de Terraform*). Antes de aprobar un
+   reemplazo, comprobar que existe un respaldo lógico reciente y verificado fuera del servidor y
+   decidir si conservar una imagen de Hetzner como *snapshot* (operación manual, fuera de la
+   cadena, con su propio coste). Contrato, retención, verificación y límites:
+   [`infra/terraform/live/prod/README.md`](../../../infra/terraform/live/prod/README.md#respaldos-automáticos-del-servidor).
 4. **Producción revalida y confirma.** Justo antes de confirmar comprueba: workspace sin
    auto-apply y con permiso de confirmar, el run es el de este run de GitHub (mensaje, plan,
    configuración), el plan tiene como mucho una hora, ningún otro run ocupa el workspace,
@@ -531,6 +543,16 @@ desde la cadena) y vuelve a comprobar el estado en el siguiente run o en el dash
 - Que `TF_API_TOKEN` tenga `can-queue-run` y `can-queue-apply`, pueda leer el JSON del plan y
   pueda confirmar, descartar y cancelar; y que los conteos del plan de HCP coincidan con las
   acciones del JSON (la cadena falla cerrado si no).
+- Respaldos automáticos de Hetzner, cuatro verificaciones distintas:
+  - *Reconciliación*: que el primer plan tras declarar `backups = true` no cambie el servidor.
+    Un plan sin cambios la demuestra, pero no ejercita la política de admisión.
+  - *Continuidad*: que las imágenes existentes sigan disponibles y se sigan generando.
+  - *Extracción de la evidencia*: que el JSON real de HCP traiga `backups` donde la política lo
+    exige (`before` y `after` en una actualización; `after` en una creación o reemplazo) para
+    `module.server.hcloud_server.main`. Puede seguir sin verificarse hasta que haga falta una
+    actualización legítima del servidor; no se provoca una para probarla.
+  - *Restauración desde una imagen de Hetzner*: nunca se ha probado y no es requisito para
+    integrar el cambio.
 - Que `POST /runs/<id>/actions/apply` sobre un saved plan responda `202` y el run pase a
   `confirmed`/`apply_queued`, y que el paso de limpieza corra al cancelar el job.
 
@@ -550,6 +572,12 @@ la infraestructura nueva esperada.
 - **Confirmación fuera de GitHub**: un Owner de HCP puede confirmar, descartar o aplicar desde
   la UI de HCP; la cadena no lo puede impedir. Lo detecta, no lo atribuye a GitHub y se
   detiene antes del servidor (ver arriba).
+- **Respaldos de Hetzner**: la cadena rechaza un plan que los desactive, pero no puede impedir
+  una desactivación directa en Hetzner, un `terraform apply` local ni una confirmación en la UI de
+  HCP, y no protege frente al reemplazo o la destrucción del servidor (ambos eliminan las
+  imágenes). Son copias del disco, sin consistencia garantizada para PostgreSQL con el servidor
+  encendido, y su restauración no está probada. No sustituyen los respaldos lógicos (ver
+  [`recuperar-keycloak.md`](recuperar-keycloak.md)).
 - **Revisión pública del plan**: muestra rutas de atributos y solo los valores clasificados.
   Para ver un valor no clasificado hace falta HCP (diagnóstico excepcional); agregar una
   clase publica ese valor en los resúmenes del repositorio.
