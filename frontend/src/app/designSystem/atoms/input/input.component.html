@@ -28,6 +28,12 @@
         [attr.autocomplete]="autocomplete || null"
         [attr.inputmode]="inputMode || null"
         [attr.minlength]="minLength ?? null"
+        [attr.role]="role || null"
+        [attr.aria-expanded]="ariaExpanded ?? null"
+        [attr.aria-controls]="ariaControls || null"
+        [attr.aria-activedescendant]="ariaActivedescendant || null"
+        [attr.aria-autocomplete]="ariaAutocomplete || null"
+        [attr.aria-haspopup]="ariaHaspopup || null"
         [attr.aria-invalid]="resolvedErrorMessage ? true : null"
         [attr.aria-describedby]="
           resolvedErrorMessage
@@ -41,7 +47,7 @@
         (input)="handleInput($event)"
         (blur)="handleBlur($event)"
         (focus)="handleFocus($event)"
-        (keydown.enter)="handleEnter($event)"
+        (keydown)="handleKeydown($event)"
       />
       <div class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
         <ng-content select="[suffix]"></ng-content>

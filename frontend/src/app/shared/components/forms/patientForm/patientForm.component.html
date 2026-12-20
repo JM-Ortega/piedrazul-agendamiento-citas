@@ -124,15 +124,14 @@
     <label for="email" class="block text-gray-700 mb-1 text-sm font-medium">
       Correo electrónico <span class="text-red-500">*</span>
     </label>
-    <app-input
+    <app-email-input
       [id]="'email'"
-      type="email"
       placeholder="correo@ejemplo.com"
       [maxLength]="emailMax"
       [ngModel]="get('email')"
       (valueChange)="setFromInput('email', $event)"
       [errorMessage]="errors()['email']"
-    ></app-input>
+    ></app-email-input>
   </div>
 
   <div>

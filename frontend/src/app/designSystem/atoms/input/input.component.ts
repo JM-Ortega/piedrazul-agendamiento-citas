@@ -71,6 +71,14 @@ export class InputComponent implements ControlValueAccessor {
   @Input() wrapperClass = '';
   @Input() invalidCharsMessage?: string;
 
+  // ── ARIA opcional (p. ej. combobox con autocompletado) ─
+  @Input() role?: string;
+  @Input() ariaExpanded?: boolean;
+  @Input() ariaControls?: string;
+  @Input() ariaActivedescendant?: string | null;
+  @Input() ariaAutocomplete?: 'none' | 'inline' | 'list' | 'both';
+  @Input() ariaHaspopup?: 'listbox' | 'menu' | 'dialog' | 'true';
+
   // ── Reglas de sanitización ─────────────────────────────
   @Input() sanitize: SanitizeRule = 'none';
   @Input() customPattern?: RegExp;
@@ -91,6 +99,7 @@ export class InputComponent implements ControlValueAccessor {
   @Output() inputChange = new EventEmitter<Event>();
   @Output() inputBlur = new EventEmitter<FocusEvent>();
   @Output() inputFocus = new EventEmitter<FocusEvent>();
+  @Output() inputKeydown = new EventEmitter<KeyboardEvent>();
   @Output() internalErrorChange = new EventEmitter<string>();
   @Output() enterPressed = new EventEmitter<void>();
 
@@ -251,14 +260,17 @@ export class InputComponent implements ControlValueAccessor {
   }
 
   /**
-   * Emite `enterPressed` al presionar Enter, salvo mientras se escribe con un
-   * método de entrada (IME). Solo bloquea el comportamiento nativo si algún
-   * componente escucha el evento, para no romper formularios que envían con Enter.
+   * Emite `inputKeydown` con cualquier tecla y, si es Enter, también
+   * `enterPressed`, salvo mientras se escribe con un método de entrada (IME).
+   * Solo bloquea el comportamiento nativo si algún componente escucha
+   * `enterPressed`, para no romper formularios que envían con Enter.
    *
    * @param event - Evento de teclado del campo.
    */
-  handleEnter(event: Event): void {
-    if ((event as KeyboardEvent).isComposing) return;
+  handleKeydown(event: KeyboardEvent): void {
+    this.inputKeydown.emit(event);
+
+    if (event.key !== 'Enter' || event.isComposing) return;
     if (this.enterPressed.observed) event.preventDefault();
     this.enterPressed.emit();
   }

@@ -57,8 +57,9 @@ class StubSelectComponent extends StubControl<string> {
   @Output() valueChange = new EventEmitter<string>();
 }
 
+/** Doble de `app-input` y de `app-email-input` (el correo usa este último). */
 @Component({
-  selector: 'app-input',
+  selector: 'app-input, app-email-input',
   template: '',
   providers: [
     {

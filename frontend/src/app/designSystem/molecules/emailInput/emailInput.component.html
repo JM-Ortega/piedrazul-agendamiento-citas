@@ -1,0 +1,104 @@
+<app-input
+  [id]="id()"
+  type="email"
+  [placeholder]="placeholder()"
+  [autocomplete]="autocomplete()"
+  [maxLength]="maxLength()"
+  [validateEmailFormat]="validateEmailFormat()"
+  [errorMessage]="errorMessage()"
+  [helperText]="helperText()"
+  [disabled]="disabled()"
+  [role]="'combobox'"
+  [ariaAutocomplete]="'list'"
+  [ariaHaspopup]="'listbox'"
+  [ariaExpanded]="open()"
+  [ariaControls]="listboxId()"
+  [ariaActivedescendant]="activeDescendant()"
+  [ngModel]="value()"
+  [ngModelOptions]="{ standalone: true }"
+  (valueChange)="onValueChange($event)"
+  (inputFocus)="onFocus($event)"
+  (inputBlur)="onBlur($event)"
+  (inputKeydown)="onKeydown($event)"
+>
+  <ng-content select="[suffix]" ngProjectAs="[suffix]"></ng-content>
+</app-input>
+
+@if (open()) {
+  <div
+    class="email-suggestions absolute right-0 left-0 z-30 overflow-hidden rounded-xl border-[1.5px] border-[#a7c9ec] bg-white shadow-[0_14px_34px_rgba(22,60,99,0.16)]"
+    [style.top.px]="openUp() ? null : anchorTop()"
+    [style.bottom.px]="openUp() ? anchorBottom() : null"
+  >
+    <div
+      class="px-3.5 pt-2 pb-1 text-xs font-semibold tracking-[0.02em] text-[#5b6778]"
+      aria-hidden="true"
+    >
+      ¿Tal vez quisiste decir…?
+    </div>
+
+    <ul
+      [id]="listboxId()"
+      role="listbox"
+      aria-label="Sugerencias de correo"
+      class="m-0 list-none px-1 pb-1"
+    >
+      @for (option of domainOptions(); track option.domain; let i = $index) {
+        <li
+          [id]="optionId(i)"
+          role="option"
+          [attr.aria-selected]="i === active()"
+          class="flex h-8 cursor-pointer items-center rounded-lg px-3 text-sm transition-colors duration-[120ms] motion-reduce:transition-none"
+          [class]="
+            i === active()
+              ? 'bg-[#d9e9f8] text-[#163c63]'
+              : 'bg-transparent text-[#2d4a68]'
+          "
+          (mousedown)="onOptionMouseDown($event, option)"
+          (mouseenter)="activeIndex.set(i)"
+        >
+          <b class="font-bold">{{ option.typed }}</b
+          ><span>{{ option.rest }}</span>
+        </li>
+      }
+
+      @if (noEmailOption(); as noEmail) {
+        @if (domainOptions().length > 0) {
+          <li
+            role="presentation"
+            class="mx-[-4px] my-1 border-t border-[#d9e9f8]"
+          ></li>
+        }
+        <li
+          [id]="optionId(domainOptions().length)"
+          role="option"
+          [attr.aria-selected]="domainOptions().length === active()"
+          class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1 transition-colors duration-[120ms] motion-reduce:transition-none"
+          [class]="
+            domainOptions().length === active()
+              ? 'bg-[#d9e9f8]'
+              : 'bg-[#eef5fc]'
+          "
+          (mousedown)="onOptionMouseDown($event, noEmail)"
+          (mouseenter)="activeIndex.set(domainOptions().length)"
+        >
+          <span
+            class="flex h-7 w-7 flex-none items-center justify-center rounded-md bg-[#d9e9f8] text-[#215c98]"
+            aria-hidden="true"
+          >
+            <svg lucideMailX [size]="16"></svg>
+          </span>
+          <span class="flex flex-col leading-[1.3]">
+            <span class="text-sm font-semibold text-[#163c63]">
+              ¿Sin correo?
+              <span class="font-medium whitespace-nowrap text-[#215c98]"
+                >&#64;{{ noEmail.domain }}</span
+              >
+            </span>
+            <span class="text-xs text-[#5b6778]">Usar {{ noEmail.email }}</span>
+          </span>
+        </li>
+      }
+    </ul>
+  </div>
+}

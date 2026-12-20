@@ -1,0 +1,17 @@
+/* Aparece con fundido y un desplazamiento de 4 px en 150 ms. */
+.email-suggestions {
+  animation: email-suggestions-in 150ms ease-out;
+}
+
+@keyframes email-suggestions-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .email-suggestions {
+    animation: none;
+  }
+}

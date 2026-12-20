@@ -226,9 +226,8 @@
               class="block text-gray-700 text-base font-medium mb-2"
               >Correo Electrónico *</label
             >
-            <app-input
+            <app-email-input
               id="email"
-              type="email"
               [(ngModel)]="userForm.email"
               name="email"
               placeholder="usuario@piedrazul.dev"
@@ -238,7 +237,7 @@
               (inputBlur)="validateField('email')"
             >
               <svg lucideMail [size]="20" suffix></svg>
-            </app-input>
+            </app-email-input>
           </div>
         </div>
       </div>
