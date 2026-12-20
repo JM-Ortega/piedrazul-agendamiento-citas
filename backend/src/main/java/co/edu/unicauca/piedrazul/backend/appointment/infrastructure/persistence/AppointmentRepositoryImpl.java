@@ -20,7 +20,9 @@ import co.edu.unicauca.piedrazul.backend.appointment.domain.model.statistics.Mon
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public class AppointmentRepositoryImpl implements AppointmentRepository {
@@ -274,6 +276,14 @@ public class AppointmentRepositoryImpl implements AppointmentRepository {
         return jpaRepository.countByDateGroupedByDoctorExcludingState(date, excludedState).stream()
                 .map(v -> new DoctorDailyCount(v.getDoctorId(), v.getTotal()))
                 .toList();
+    }
+
+    @Override
+    public Map<AppointmentState, Long> countByDoctorAndDateGroupedByState(UUID idDoctor, LocalDate date) {
+        Map<AppointmentState, Long> counts = new EnumMap<>(AppointmentState.class);
+        jpaRepository.countByDoctorAndDateGroupedByState(idDoctor, date)
+                .forEach(v -> counts.put(v.getState(), v.getTotal()));
+        return counts;
     }
 
     private static LocalDate startOf(int year) {

@@ -17,6 +17,7 @@ import co.edu.unicauca.piedrazul.backend.appointment.infrastructure.api.dto.inpu
 import co.edu.unicauca.piedrazul.backend.appointment.infrastructure.api.dto.input.RescheduleAppointmentRequest;
 import co.edu.unicauca.piedrazul.backend.appointment.infrastructure.api.dto.internal.PatientSchedulingContext;
 import co.edu.unicauca.piedrazul.backend.appointment.infrastructure.api.dto.output.AppointmentResponse;
+import co.edu.unicauca.piedrazul.backend.appointment.infrastructure.api.dto.output.DoctorDailySummaryResponse;
 import co.edu.unicauca.piedrazul.backend.appointment.infrastructure.api.dto.output.PageResponse;
 import co.edu.unicauca.piedrazul.backend.appointment.infrastructure.api.dto.output.RescheduleAppointmentResponse;
 import co.edu.unicauca.piedrazul.backend.appointment.infrastructure.mappers.CitaDtoMapper;
@@ -67,6 +68,7 @@ public class AppointmentController {
     private final PatientConsultPort patientConsultPort;
     private final DoctorConfigConsultPort doctorConfigConsultPort;
     private final RescheduleAppointmentUseCase rescheduleAppointmentUseCase;
+    private final GetDoctorDailySummaryUseCase getDoctorDailySummaryUseCase;
 
     public AppointmentController(
             ListAppointmentsUseCase listAppointmentsUseCase,
@@ -86,7 +88,8 @@ public class AppointmentController {
             AutonomousPatientResolutionStrategy autonomousPatientResolutionStrategy,
             PatientConsultPort patientConsultPort,
             DoctorConfigConsultPort doctorConfigConsultPort,
-            RescheduleAppointmentUseCase rescheduleAppointmentUseCase) {
+            RescheduleAppointmentUseCase rescheduleAppointmentUseCase,
+            GetDoctorDailySummaryUseCase getDoctorDailySummaryUseCase) {
         this.listAppointmentsUseCase = listAppointmentsUseCase;
         this.citaDtoMapper = citaDtoMapper;
         this.isNewPatientUseCase = isNewPatientUseCase;
@@ -105,6 +108,7 @@ public class AppointmentController {
         this.patientConsultPort = patientConsultPort;
         this.doctorConfigConsultPort = doctorConfigConsultPort;
         this.rescheduleAppointmentUseCase = rescheduleAppointmentUseCase;
+        this.getDoctorDailySummaryUseCase = getDoctorDailySummaryUseCase;
     }
 
     @PutMapping("/config/autonomous-scheduling")
@@ -214,6 +218,31 @@ public class AppointmentController {
         List<AppointmentResponse> content = citaDtoMapper.toResponseList(result.content());
 
         return ResponseEntity.ok(PageResponse.from(result, content));
+    }
+
+    @GetMapping("/doctor-daily-summary")
+    @PreAuthorize("hasRole('DOCTOR')")
+    @Operation(summary = "Obtener resumen diario del doctor",
+            description = "Cuenta las citas del doctor autenticado en la fecha indicada: atendidas (ATENDIDA)," +
+                    " por atender (AGENDADA) y total (todos los estados, incluidas CANCELADA y NO_ASISTIO)." +
+                    " El doctor se obtiene del token; no se acepta un idDoctor en la petición.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Resumen obtenido correctamente"),
+            @ApiResponse(responseCode = "400", description = "Fecha inválida o doctor del token sin configuración"),
+            @ApiResponse(responseCode = "401", description = "No autenticado"),
+            @ApiResponse(responseCode = "403", description = "No tiene permisos para consultar este resumen")
+    })
+    public ResponseEntity<DoctorDailySummaryResponse> getDoctorDailySummary(
+            @Parameter(description = "Fecha a consultar en formato yyyy-MM-dd")
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        UUID userId = UUID.fromString(jwt.getSubject());
+        UUID idDoctor = doctorConfigConsultPort.findByUserId(userId)
+                .orElseThrow(() -> new DoctorConfigInconsistentException(
+                        "Doctor no encontrado para el userId: " + userId));
+
+        return ResponseEntity.ok(DoctorDailySummaryResponse.from(getDoctorDailySummaryUseCase.execute(idDoctor, date)));
     }
 
     @GetMapping({ "/{patientId}/is-new-patient" })

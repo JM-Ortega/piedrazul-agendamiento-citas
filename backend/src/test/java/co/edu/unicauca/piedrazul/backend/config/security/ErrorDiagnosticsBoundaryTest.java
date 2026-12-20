@@ -17,6 +17,7 @@ import co.edu.unicauca.piedrazul.backend.appointment.domain.port.input.CountSche
 import co.edu.unicauca.piedrazul.backend.appointment.domain.port.input.GetAppointmentStatesUseCase;
 import co.edu.unicauca.piedrazul.backend.appointment.domain.port.input.GetAutonomousSchedulingContidionUseCase;
 import co.edu.unicauca.piedrazul.backend.appointment.domain.port.input.GetDoctorDailyAgendaUseCase;
+import co.edu.unicauca.piedrazul.backend.appointment.domain.port.input.GetDoctorDailySummaryUseCase;
 import co.edu.unicauca.piedrazul.backend.appointment.domain.port.input.IsNewPatientUseCase;
 import co.edu.unicauca.piedrazul.backend.appointment.domain.port.input.ListAppointmentsUseCase;
 import co.edu.unicauca.piedrazul.backend.appointment.domain.port.input.RegisterUnscheduledAttentionUseCase;
@@ -121,6 +122,7 @@ import static org.mockito.Mockito.when;
         GetAppointmentStatesUseCase.class, UpdateAutonomousSchedulingUseCase.class,
         GetAutonomousSchedulingContidionUseCase.class, RegisterUnscheduledAttentionUseCase.class,
         RescheduleAppointmentUseCase.class, GetDoctorDailyAgendaUseCase.class, CountScheduledAppointmentsUseCase.class,
+        GetDoctorDailySummaryUseCase.class,
         CheckExistenceByDocAndStateUseCase.class, AppointmentSchedulingService.class,
         ManualPatientResolutionStrategy.class, AutonomousPatientResolutionStrategy.class,
         PatientConsultPort.class, DoctorConfigConsultPort.class, ClinicalHistoryPort.class,
