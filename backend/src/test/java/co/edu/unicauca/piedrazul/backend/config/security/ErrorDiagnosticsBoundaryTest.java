@@ -351,7 +351,6 @@ class ErrorDiagnosticsBoundaryTest {
 
     @ParameterizedTest
     @CsvSource({
-            "appointment, appointment",
             "medical, clinicalHistory",
             "report, Report",
             "patients, patients"
@@ -361,6 +360,18 @@ class ErrorDiagnosticsBoundaryTest {
         HttpResponse<String> response = get("/probe/" + probe + "/resources/" + MARKER, "ADMIN");
 
         assertProblem(response, 500, "INTERNAL_ERROR", module, FALLBACK);
+        assertThat(output.getAll()).doesNotContain(MARKER).doesNotContain("\tat ");
+        assertThat(linesAtLevel(output, "ERROR")).isEmpty();
+    }
+
+    @Test
+    void aMalformedAppointmentParameterIsABadRequestWithoutEchoingOrLoggingTheValue(CapturedOutput output)
+            throws Exception {
+        HttpResponse<String> response = get("/probe/appointment/resources/" + MARKER, "ADMIN");
+
+        assertProblem(response, 400, "INVALID_PARAMETER", "appointment",
+                "El parámetro 'id' tiene un formato inválido");
+        assertThat(response.body()).doesNotContain(MARKER);
         assertThat(output.getAll()).doesNotContain(MARKER).doesNotContain("\tat ");
         assertThat(linesAtLevel(output, "ERROR")).isEmpty();
     }

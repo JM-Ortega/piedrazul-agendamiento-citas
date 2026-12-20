@@ -137,4 +137,31 @@ class AppointmentControllerDailySummaryWebMvcTest {
 
         verifyNoInteractions(getDoctorDailySummaryUseCase);
     }
+
+    @Test
+    void aMissingDateIsABadRequest() throws Exception {
+        mockMvc.perform(get("/api/appointments/doctor-daily-summary"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("MISSING_PARAMETER"))
+                .andExpect(jsonPath("$.detail").value("El parámetro 'date' es obligatorio"));
+
+        verifyNoInteractions(getDoctorDailySummaryUseCase);
+    }
+
+    @Test
+    void aMalformedDateIsABadRequestThatDoesNotEchoTheValue() throws Exception {
+        mockMvc.perform(get("/api/appointments/doctor-daily-summary").param("date", "15-09-2043"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_PARAMETER"))
+                .andExpect(jsonPath("$.detail").value("El parámetro 'date' tiene un formato inválido"));
+
+        verifyNoInteractions(getDoctorDailySummaryUseCase);
+    }
+
+    @Test
+    void aMalformedPathIdInAnotherAppointmentEndpointIsAlsoABadRequest() throws Exception {
+        mockMvc.perform(get("/api/appointments/not-a-uuid/is-new-patient"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_PARAMETER"));
+    }
 }
