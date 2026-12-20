@@ -101,6 +101,7 @@ export class InputComponent implements ControlValueAccessor {
   @Output() inputFocus = new EventEmitter<FocusEvent>();
   @Output() inputKeydown = new EventEmitter<KeyboardEvent>();
   @Output() internalErrorChange = new EventEmitter<string>();
+  @Output() enterPressed = new EventEmitter<void>();
 
   get hostClasses(): string {
     return this.fullWidth ? 'block w-full flex-1' : '';
@@ -258,8 +259,20 @@ export class InputComponent implements ControlValueAccessor {
     this.inputFocus.emit(event);
   }
 
+  /**
+   * Emite `inputKeydown` con cualquier tecla y, si es Enter, también
+   * `enterPressed`, salvo mientras se escribe con un método de entrada (IME).
+   * Solo bloquea el comportamiento nativo si algún componente escucha
+   * `enterPressed`, para no romper formularios que envían con Enter.
+   *
+   * @param event - Evento de teclado del campo.
+   */
   handleKeydown(event: KeyboardEvent): void {
     this.inputKeydown.emit(event);
+
+    if (event.key !== 'Enter' || event.isComposing) return;
+    if (this.enterPressed.observed) event.preventDefault();
+    this.enterPressed.emit();
   }
 
   private applySanitization(raw: string): string {
