@@ -11,13 +11,40 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authorization.AuthorizationDeniedException;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 @RestControllerAdvice(basePackageClasses = MedicalCheckupController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @Slf4j
 public class MedicalCheckupExceptionHandler extends BaseExceptionHandler {
+
+    /**
+     * Este controlador valida también parámetros de método ({@code @PathVariable @NotNull}), por lo que
+     * Spring reporta el cuerpo inválido como {@link HandlerMethodValidationException} y no como
+     * {@code MethodArgumentNotValidException}. Mismo contrato 400 {@code VALIDATION_ERROR} del resto.
+     */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ProblemDetail handleValidation(HandlerMethodValidationException ex, HttpServletRequest request) {
+        log.warn("Error de validación en el módulo clinicalHistory");
+
+        String detail = ex.getAllErrors().stream()
+                .map(MessageSourceResolvable::getDefaultMessage)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.joining("; "));
+        if (detail.isBlank()) {
+            detail = "La solicitud contiene errores de validación";
+        }
+
+        return buildProblem(HttpStatus.BAD_REQUEST, "Error de validación", detail,
+                "clinicalHistory", "VALIDATION_ERROR", request);
+    }
 
     @ExceptionHandler(RuntimeException.class)
     public ProblemDetail handleBusiness(RuntimeException ex, HttpServletRequest request) {

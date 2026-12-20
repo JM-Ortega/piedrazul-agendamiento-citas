@@ -345,7 +345,7 @@ public class AppointmentController {
             @Parameter(description = "Identificador único (UUID) de la cita")
             @PathVariable UUID appointmentId,
             @Parameter(description = "Descripción opcional para el registro de un control medico")
-            @RequestBody(required = false) ClinicalHistoryDescription request) {
+            @RequestBody(required = false) @Valid ClinicalHistoryDescription request) {
         String description = (request != null) ? request.description() : null;
         updateAppointmentStatusUseCase.markAsAttended(appointmentId, description);
         return ResponseEntity.ok().build();
