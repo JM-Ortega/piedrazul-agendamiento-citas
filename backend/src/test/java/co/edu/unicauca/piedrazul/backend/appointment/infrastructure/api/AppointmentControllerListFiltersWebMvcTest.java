@@ -76,7 +76,8 @@ class AppointmentControllerListFiltersWebMvcTest {
                 mock(AutonomousPatientResolutionStrategy.class),
                 mock(PatientConsultPort.class),
                 mock(DoctorConfigConsultPort.class),
-                mock(RescheduleAppointmentUseCase.class));
+                mock(RescheduleAppointmentUseCase.class),
+                mock(GetDoctorDailySummaryUseCase.class));
 
         Jwt jwt = Jwt.withTokenValue("token")
                 .header("alg", "none")

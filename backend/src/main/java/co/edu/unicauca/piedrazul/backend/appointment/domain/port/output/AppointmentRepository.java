@@ -8,6 +8,7 @@ import co.edu.unicauca.piedrazul.backend.appointment.domain.model.statistics.Mon
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public interface AppointmentRepository {
@@ -87,4 +88,7 @@ public interface AppointmentRepository {
     List<MonthlyStateCount> countByMonthAndState(int year);
 
     List<DoctorDailyCount> countByDateGroupedByDoctorExcludingState(LocalDate date, AppointmentState excludedState);
+
+    /** Cantidad de citas del doctor en la fecha por estado; los estados sin citas no aparecen en el mapa. */
+    Map<AppointmentState, Long> countByDoctorAndDateGroupedByState(UUID idDoctor, LocalDate date);
 }

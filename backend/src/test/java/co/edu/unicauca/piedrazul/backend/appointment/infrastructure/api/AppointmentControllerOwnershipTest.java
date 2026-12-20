@@ -101,7 +101,8 @@ class AppointmentControllerOwnershipTest {
                 mock(AutonomousPatientResolutionStrategy.class),
                 patientConsultPort,
                 doctorConfigConsultPort,
-                rescheduleAppointmentUseCase);
+                rescheduleAppointmentUseCase,
+                mock(GetDoctorDailySummaryUseCase.class));
     }
 
     // ---- listado ----
