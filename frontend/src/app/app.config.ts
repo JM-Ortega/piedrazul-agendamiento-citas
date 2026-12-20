@@ -3,7 +3,11 @@ import {
   withInterceptors,
   withXhr,
 } from '@angular/common/http';
-import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
+import {
+  ApplicationConfig,
+  provideEnvironmentInitializer,
+  provideZoneChangeDetection,
+} from '@angular/core';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
 import {
@@ -17,11 +21,15 @@ import {
 import {
   createInterceptorCondition,
   INCLUDE_BEARER_TOKEN_INTERCEPTOR_CONFIG,
-  includeBearerTokenInterceptor,
   provideKeycloak,
 } from 'keycloak-angular';
 import { environment } from '../environments/environment';
 import { routes } from './app.routes';
+import { authPolicyInterceptor } from './core/auth/authPolicy.interceptor';
+import {
+  installRefreshDeadline,
+  keycloakTokenEndpoint,
+} from './core/auth/refreshDeadline';
 import { errorInterceptor } from './core/interceptors/error.interceptor';
 
 function escapeRegex(value: string): string {
@@ -62,6 +70,18 @@ export const appConfig: ApplicationConfig = {
       },
     }),
 
+    // Plazo acotado para la renovación del token (ver refreshDeadline.ts). Se
+    // instala al crear el entorno, antes de la inicialización de Keycloak.
+    provideEnvironmentInitializer(() => {
+      const { refresh } = environment.reliability;
+      installRefreshDeadline({
+        enabled: refresh.deadlineEnabled,
+        timeoutMs: refresh.deadlineMs,
+        clientId: environment.keycloak.clientId,
+        tokenEndpoint: () => keycloakTokenEndpoint(environment.keycloak),
+      });
+    }),
+
     {
       provide: INCLUDE_BEARER_TOKEN_INTERCEPTOR_CONFIG,
       useValue: [apiUrlCondition],
@@ -69,7 +89,7 @@ export const appConfig: ApplicationConfig = {
 
     provideHttpClient(
       withXhr(),
-      withInterceptors([includeBearerTokenInterceptor, errorInterceptor])
+      withInterceptors([authPolicyInterceptor, errorInterceptor])
     ),
     provideNativeDateAdapter(),
   ],

@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { map, Observable, of, Subscription, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { TrackedRequestOptions } from '../save/saveAttempt';
 import { PatientSuggestion } from '../../features/appointment/models/dtos/patientSuggestion.dto';
 import { withPagination } from '../../shared/helpers/httpPagination';
 import { PaginatedState } from '../../shared/helpers/paginatedState';
@@ -187,11 +188,13 @@ export class DoctorService {
    */
   updateAppointmentAsAttended(
     appointmentId: string,
-    description: string | null
+    description: string | null,
+    options?: TrackedRequestOptions
   ): Observable<void> {
     return this.http.put<void>(
       `${this.apiUrl}/appointments/${appointmentId}/mark-as-attended`,
-      { description }
+      { description },
+      options
     );
   }
 
@@ -253,11 +256,13 @@ export class DoctorService {
    */
   updateCheckup(
     idCheckUp: string,
-    description: string | null
+    description: string | null,
+    options?: TrackedRequestOptions
   ): Observable<MedicalRecord> {
     return this.http.post<MedicalRecord>(
       `${this.apiUrl}/medical-check-up/updateCheckup/${idCheckUp}`,
-      { description }
+      { description },
+      options
     );
   }
   /**
@@ -318,11 +323,13 @@ export class DoctorService {
    * @returns {Observable<void>} Un Observable que se completa cuando la solicitud de registro es exitosa.
    */
   registerUnscheduledAttention(
-    request: UnscheduledAttention
+    request: UnscheduledAttention,
+    options?: TrackedRequestOptions
   ): Observable<void> {
     return this.http.post<void>(
       `${this.apiUrl}/appointments/unscheduled`,
-      request
+      request,
+      options
     );
   }
 

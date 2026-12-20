@@ -13,6 +13,7 @@ import { PatientService } from './register.service';
 import { PatientAppointmentService } from './patient.service';
 import { SchedulerService } from './scheduler.service';
 import { AuditService } from '../../features/audit/service/audit.service';
+import { AuthRecoveryService } from './authRecovery.service';
 
 /** Pantalla principal de cada rol. */
 const ROLE_HOME_ROUTES: Record<string, string> = {
@@ -33,6 +34,7 @@ export class AppService {
   private patientAppointmentService = inject(PatientAppointmentService);
   private schedulerService = inject(SchedulerService);
   private AuditService = inject(AuditService);
+  private authRecovery = inject(AuthRecoveryService);
 
   private currentUrl = toSignal(
     this.router.events.pipe(
@@ -168,6 +170,9 @@ export class AppService {
    * y redirige al flujo de cierre de sesión unificado con Keycloak.
    */
   logout(): void {
+    // 0. El cierre de sesión es prioritario: ningún aviso de «salir de la página» ni
+    //    redirección de recuperación de sesión debe retrasarlo o competir con él.
+    this.authRecovery.beginLeaving();
     // 1. Purga de datos sensibles y estado en memoria de los servicios Singleton
     this.doctorService.clearAllData();
     this.patientService.clearAllData();
@@ -178,7 +183,9 @@ export class AppService {
     localStorage.clear();
     sessionStorage.clear();
     // 3. Redirección y destrucción de la sesión en el servidor de identidad (Keycloak)
-    this.keycloak.logout({ redirectUri: window.location.origin });
+    Promise.resolve(
+      this.keycloak.logout({ redirectUri: window.location.origin })
+    ).catch(() => this.authRecovery.endLeaving());
   }
 
   /**

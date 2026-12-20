@@ -6,12 +6,17 @@ import { provideRouter, Router } from '@angular/router';
 import { KEYCLOAK_EVENT_SIGNAL, KeycloakEventType } from 'keycloak-angular';
 import Keycloak from 'keycloak-js';
 import { AppService } from './app.service';
+import { AuthRecoveryService } from './authRecovery.service';
 
 @Component({ template: '' })
 class EmptyPageComponent {}
 
 /** Crea el servicio con una sesión que tiene los roles indicados. */
-function setup(roles: string[], authenticated = true) {
+function setup(
+  roles: string[],
+  authenticated = true,
+  logout: () => Promise<void> = () => Promise.resolve()
+) {
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
@@ -19,7 +24,7 @@ function setup(roles: string[], authenticated = true) {
       provideRouter([{ path: '**', component: EmptyPageComponent }]),
       {
         provide: Keycloak,
-        useValue: { authenticated, realmAccess: { roles } },
+        useValue: { authenticated, realmAccess: { roles }, logout },
       },
       {
         provide: KEYCLOAK_EVENT_SIGNAL,
@@ -62,5 +67,35 @@ describe('AppService: homeRoute', () => {
     const { service } = setup([], false);
 
     expect(service.homeRoute()).toBe('/');
+  });
+});
+
+describe('AppService: logout', () => {
+  it('marca la salida de la página ANTES de cerrar la sesión (ningún aviso ni redirección de recuperación compite con el cierre)', () => {
+    const order: string[] = [];
+    const { service } = setup([], true, () => {
+      order.push(`keycloak.logout leaving=${recovery['leaving']}`);
+      return Promise.resolve();
+    });
+    const recovery = TestBed.inject(AuthRecoveryService);
+    vi.spyOn(recovery, 'beginLeaving').mockImplementation(() => {
+      order.push('beginLeaving');
+      recovery['leaving'] = true;
+    });
+
+    service.logout();
+
+    expect(order).toEqual(['beginLeaving', 'keycloak.logout leaving=true']);
+  });
+
+  it('si el cierre de sesión no puede iniciarse, se puede volver a recuperar la sesión', async () => {
+    const { service } = setup([], true, () => Promise.reject(new Error('x')));
+    const recovery = TestBed.inject(AuthRecoveryService);
+
+    service.logout();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(recovery['leaving']).toBe(false);
   });
 });

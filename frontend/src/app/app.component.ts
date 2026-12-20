@@ -53,12 +53,19 @@ export class AppComponent {
    * petición HTTP que falle con 401. */
   private hasBeenReady = signal(false);
 
+  /**
+   * Aviso de backend no disponible sobre la UI ya inicializada. El contenido
+   * enrutado NO se destruye (conserva la entrada del usuario): solo queda
+   * inerte bajo el aviso, y se retira cuando la sonda de salud confirma el backend.
+   */
+  readonly backendOverlay = computed(
+    () => this.hasBeenReady() && this.appHealth.backendUnreachable()
+  );
+
   bootstrapState = computed<BootstrapState>(() => {
     const event = this.keycloakEvent();
 
-    if (this.hasBeenReady()) {
-      return this.appHealth.backendUnreachable() ? 'backend-error' : 'ready';
-    }
+    if (this.hasBeenReady()) return 'ready';
 
     if (
       event.type === KeycloakEventType.AuthError ||
@@ -88,7 +95,18 @@ export class AppComponent {
     }, this.KEYCLOAK_TIMEOUT_MS);
   }
 
+  /** Error de autenticación inicial: no hay estado que conservar, se recarga. */
   retry(): void {
     window.location.reload();
+  }
+
+  /** Backend no disponible: sondea de inmediato, sin recargar la página. */
+  retryBackend(): void {
+    this.appHealth.probeNow();
+  }
+
+  /** Cierre de sesión voluntario, disponible también bajo el aviso. */
+  logout(): void {
+    this.appService.logout();
   }
 }

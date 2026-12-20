@@ -51,7 +51,7 @@
         momento.
       </p>
       <button
-        (click)="retry()"
+        (click)="retryBackend()"
         class="mt-2 bg-[#215c98] hover:bg-[#163c63] text-white px-6 py-3 rounded-xl font-semibold transition-colors"
       >
         Reintentar
@@ -60,12 +60,52 @@
   }
 
   @case ('ready') {
-    <div class="contents" [attr.inert]="sessionExpired() ? '' : null">
+    <div
+      class="contents"
+      [attr.inert]="sessionExpired() || backendOverlay() ? '' : null"
+    >
       <app-navbar />
       <router-outlet />
       <app-help-widget />
     </div>
   }
+}
+
+@if (backendOverlay()) {
+  <div
+    class="fixed inset-0 flex flex-col items-center justify-center gap-4 bg-blue-50/95 px-4 text-center z-50"
+    role="alertdialog"
+    aria-live="assertive"
+    aria-labelledby="backend-overlay-title"
+  >
+    <img
+      src="error.png"
+      alt="Error de conexión con el servidor"
+      class="w-70 h-70"
+    />
+    <p id="backend-overlay-title" class="text-[#163c63] text-xl font-semibold">
+      No se pudo conectar con el servidor
+    </p>
+    <p class="text-gray-600 max-w-md">
+      No tienes conexión a internet o el servidor no está disponible en este
+      momento. Lo que escribió se conserva y la pantalla se recuperará sola
+      cuando vuelva la conexión.
+    </p>
+    <div class="flex gap-3">
+      <button
+        (click)="retryBackend()"
+        class="mt-2 bg-[#215c98] hover:bg-[#163c63] text-white px-6 py-3 rounded-xl font-semibold transition-colors"
+      >
+        Reintentar
+      </button>
+      <button
+        (click)="logout()"
+        class="mt-2 border border-[#215c98] text-[#215c98] hover:bg-blue-100 px-6 py-3 rounded-xl font-semibold transition-colors"
+      >
+        Cerrar sesión
+      </button>
+    </div>
+  </div>
 }
 
 @if (sessionExpired()) {
