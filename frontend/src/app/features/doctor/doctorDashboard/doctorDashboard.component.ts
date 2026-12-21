@@ -1,3 +1,5 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,6 +8,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import {
   LucideCalendar,
@@ -18,11 +21,13 @@ import {
   LucideUserPlus,
   LucideUserX,
 } from '@lucide/angular';
+import { catchError, map, of, Subject, switchMap, tap } from 'rxjs';
 import { DoctorService } from '../../../core/services/doctor.service';
 import { ButtonComponent } from '../../../designSystem/atoms/button/button.component';
 import { TooltipDirective } from '../../../designSystem/atoms/tooltip/tooltip.directive';
 import { PaginationComponent } from '../../../designSystem/molecules/pagination/pagination.component';
 import { ConfirmModalComponent } from '../../../designSystem/organisms/confirmModal/confirmModal.component';
+import { DailySummaryCardComponent } from '../../../designSystem/organisms/dailySummaryCard/dailySummaryCard.component';
 import { PaginatedState } from '../../../shared/helpers/paginatedState';
 import {
   parseLocalDateString,
@@ -36,7 +41,7 @@ import { FormatoPipe } from '../../../shared/pipes/formatoPipe';
 /**
  * Panel principal del médico autenticado.
  *
- * Muestra los datos del doctor logueado y su agenda del día actual
+ * Muestra los datos del doctor logueado, el resumen y la agenda del día actual
  *   Permite marcar una cita como atendida
  * (redirige a control médico) o como no asistida (actualiza el estado
  * in-place), y da acceso directo a la atención de pacientes sin cita previa.
@@ -56,7 +61,9 @@ import { FormatoPipe } from '../../../shared/pipes/formatoPipe';
     LucideUser,
     LucideUserPlus,
     LucideUserX,
+    NgTemplateOutlet,
     ButtonComponent,
+    DailySummaryCardComponent,
     ConfirmModalComponent,
     PaginationComponent,
     TooltipDirective,
@@ -83,6 +90,27 @@ export class DoctorDashboardComponent implements OnInit {
   private appointmentsState = new PaginatedState<AppointmentsPatient>();
   pagination = this.appointmentsState.pagination;
   readonly PAGE_SIZE = 10;
+
+  // ── Resumen del día ──────────────────────────────────────────────
+
+  /** Último resumen recibido; se descarta si es de otro día. */
+  dailySummary = computed(() => {
+    const summary = this.doctorService.dailySummary();
+    return summary?.date === this.today ? summary : null;
+  });
+
+  /** Estado de la última consulta del resumen. */
+  summaryStatus = signal<'loading' | 'ready' | 'error'>('loading');
+
+  private summaryRefresh$ = new Subject<void>();
+
+  /** Coincide con el breakpoint `lg` de Tailwind que usa la plantilla. */
+  isDesktop = toSignal(
+    inject(BreakpointObserver)
+      .observe('(min-width: 64rem)')
+      .pipe(map((state) => state.matches)),
+    { requireSync: true }
+  );
 
   // ── Signals de UI: modal de confirmación ────────────────────────
 
@@ -134,11 +162,33 @@ export class DoctorDashboardComponent implements OnInit {
 
   // ── Ciclo de vida ─────────────────────────────────────────────────
 
+  constructor() {
+    // `switchMap` cancela la consulta anterior si llega una nueva; al salir
+    // del panel se cancela la que esté en curso.
+    this.summaryRefresh$
+      .pipe(
+        tap(() => this.summaryStatus.set('loading')),
+        switchMap(() =>
+          this.doctorService.getDoctorDailySummary(this.today).pipe(
+            map(() => 'ready' as const),
+            catchError(() => of('error' as const))
+          )
+        ),
+        takeUntilDestroyed()
+      )
+      .subscribe((status) => this.summaryStatus.set(status));
+  }
+
   /**
-   * Carga el doctor autenticado y, si tiene éxito, dispara la carga
-   * inicial de su agenda diaria. Si falla, redirige a la raíz.
+   * Consulta el resumen del día, carga el doctor autenticado y, si tiene
+   * éxito, dispara la carga inicial de su agenda diaria. Si falla, redirige
+   * a la raíz.
+   *
+   * El router crea el panel cada vez que se entra o se vuelve a él (también
+   * tras registrar una atención), así que el resumen siempre se refresca.
    */
   ngOnInit(): void {
+    this.refreshSummary();
     this.doctorService.getMe().subscribe({
       next: (doctor) => {
         this.currentDoctor.set(doctor);
@@ -152,6 +202,11 @@ export class DoctorDashboardComponent implements OnInit {
   }
 
   // ── Carga de datos / paginación ──────────────────────────────────
+
+  /** Vuelve a consultar el resumen del día. */
+  refreshSummary(): void {
+    this.summaryRefresh$.next();
+  }
 
   /**
    * Carga una página de la agenda diaria del doctor autenticado.
@@ -248,6 +303,7 @@ export class DoctorDashboardComponent implements OnInit {
       next: () => {
         this.closeModal();
         this.loadAppointments();
+        this.refreshSummary();
       },
       error: (err: AppError) => {
         this.isMarkingAttended.set(false);

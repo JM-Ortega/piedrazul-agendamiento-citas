@@ -1,13 +1,24 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import {
+  BehaviorSubject,
+  Observable,
+  of,
+  Subject,
+  tap,
+  throwError,
+} from 'rxjs';
 import { DoctorDashboardComponent } from './doctorDashboard.component';
 import { DoctorService } from '../../../core/services/doctor.service';
 import { AppointmentsPatient } from '../../../shared/models/dtos/appointments.dto';
+import { DoctorDailySummary } from '../../../shared/models/dtos/doctorDailySummary.dto';
 import { PageResponse } from '../../../shared/models/dtos/pageResponse.dto';
 import { Doctor } from '../../../shared/models/interfaces/doctor.model';
 import { PaginationComponent } from '../../../designSystem/molecules/pagination/pagination.component';
+import { DailySummaryCardComponent } from '../../../designSystem/organisms/dailySummaryCard/dailySummaryCard.component';
 import { ConfirmModalComponent } from '../../../designSystem/organisms/confirmModal/confirmModal.component';
 
 function todayIso(): string {
@@ -55,6 +66,13 @@ const DOCTOR = {
   specialty: ['TERAPIA_NEURAL', 'QUIROPRAXIA'],
 } as Doctor;
 
+const SUMMARY: DoctorDailySummary = {
+  date: TODAY,
+  attended: 1,
+  pending: 2,
+  total: 4,
+};
+
 class FakeDoctorService {
   me$: Observable<Doctor> = of(DOCTOR);
   agenda$: Observable<PageResponse<AppointmentsPatient>> = of(
@@ -67,6 +85,9 @@ class FakeDoctorService {
     ])
   );
   unassisted$: Observable<void> = of(undefined);
+  summary$: Observable<DoctorDailySummary> = of(SUMMARY);
+  dailySummary = signal<DoctorDailySummary | null>(null);
+  summaryCalls: string[] = [];
   agendaCalls: [string, number, number][] = [];
   unassistedCalls: [string, string][] = [];
 
@@ -76,6 +97,10 @@ class FakeDoctorService {
   getDoctorDailyAgenda(date: string, pageNumber: number, size: number) {
     this.agendaCalls.push([date, pageNumber, size]);
     return this.agenda$;
+  }
+  getDoctorDailySummary(date: string) {
+    this.summaryCalls.push(date);
+    return this.summary$.pipe(tap((s) => this.dailySummary.set(s)));
   }
   updateAppointmentAsUnassisted(id: string, outcome: string) {
     this.unassistedCalls.push([id, outcome]);
@@ -88,6 +113,7 @@ describe('DoctorDashboardComponent', () => {
   let fixture: ComponentFixture<DoctorDashboardComponent>;
   let component: DoctorDashboardComponent;
   let doctors: FakeDoctorService;
+  let breakpoint: BehaviorSubject<{ matches: boolean }>;
   let navigations: { commands: unknown[]; extras: unknown }[];
 
   const el = (): HTMLElement => fixture.nativeElement;
@@ -99,6 +125,17 @@ describe('DoctorDashboardComponent', () => {
   const modal = () =>
     fixture.debugElement.query(By.directive(ConfirmModalComponent))
       .componentInstance as ConfirmModalComponent;
+  const summaryCards = () =>
+    fixture.debugElement.queryAll(By.directive(DailySummaryCardComponent));
+  const summaryCard = () =>
+    summaryCards()[0].componentInstance as DailySummaryCardComponent;
+  /** Simula salir del panel y volver: el router lo destruye y lo crea. */
+  const leaveAndReturn = () => {
+    fixture.destroy();
+    fixture = TestBed.createComponent(DoctorDashboardComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  };
   /** Abre el menú de estado de una cita y elige el resultado. */
   const chooseOutcome = (id: string, label: 'Atender' | 'No asistió') => {
     component.toggleCardDropdown(id);
@@ -111,11 +148,16 @@ describe('DoctorDashboardComponent', () => {
 
   beforeEach(() => {
     doctors = new FakeDoctorService();
+    breakpoint = new BehaviorSubject<{ matches: boolean }>({ matches: true });
     TestBed.configureTestingModule({
       imports: [DoctorDashboardComponent],
       providers: [
         provideRouter([]),
         { provide: DoctorService, useValue: doctors },
+        {
+          provide: BreakpointObserver,
+          useValue: { observe: () => breakpoint },
+        },
       ],
     });
     const router = TestBed.inject(Router);
@@ -195,6 +237,7 @@ describe('DoctorDashboardComponent', () => {
 
     expect(doctors.unassistedCalls).toEqual([['a2', 'NO_ASISTIO']]);
     expect(doctors.agendaCalls.length).toBe(2);
+    expect(doctors.summaryCalls.length).toBe(2);
     expect(component.showConfirmModal()).toBe(false);
   });
 
@@ -235,5 +278,92 @@ describe('DoctorDashboardComponent', () => {
       },
       { commands: ['/medico/atencion-sin-cita'], extras: undefined },
     ]);
+  });
+
+  // ── Resumen del día ──────────────────────────────────────────────
+
+  it('al entrar consulta una sola vez el resumen de hoy: cargando y luego las cifras', () => {
+    const response = new Subject<DoctorDailySummary>();
+    doctors.summary$ = response;
+    fixture.detectChanges();
+
+    expect(doctors.summaryCalls).toEqual([TODAY]);
+    expect(summaryCard().loading()).toBe(true);
+    expect(summaryCard().summary()).toBeNull();
+
+    response.next(SUMMARY);
+    fixture.detectChanges();
+    expect(summaryCard().loading()).toBe(false);
+    expect(summaryCard().summary()).toEqual(SUMMARY);
+  });
+
+  it('al volver al panel consulta de nuevo y conserva las cifras mientras tanto', () => {
+    fixture.detectChanges();
+    const response = new Subject<DoctorDailySummary>();
+    doctors.summary$ = response;
+    leaveAndReturn();
+
+    expect(doctors.summaryCalls).toEqual([TODAY, TODAY]);
+    expect(summaryCard().loading()).toBe(true);
+    expect(summaryCard().summary()).toEqual(SUMMARY);
+
+    const updated = { ...SUMMARY, attended: 2, pending: 1 };
+    response.next(updated);
+    fixture.detectChanges();
+    expect(summaryCard().summary()).toEqual(updated);
+  });
+
+  it('no muestra un resumen guardado de otro día', () => {
+    doctors.dailySummary.set({ ...SUMMARY, date: '2020-01-01' });
+    doctors.summary$ = new Subject();
+    fixture.detectChanges();
+    expect(summaryCard().summary()).toBeNull();
+  });
+
+  it('sin citas lo indica en el resumen', () => {
+    doctors.summary$ = of({ date: TODAY, attended: 0, pending: 0, total: 0 });
+    fixture.detectChanges();
+    expect(text()).toContain('Hoy no tienes citas agendadas');
+  });
+
+  it('si el resumen falla la agenda sigue disponible y se puede reintentar', () => {
+    doctors.summary$ = throwError(() => ({ message: 'Error' }));
+    fixture.detectChanges();
+    expect(text()).toContain('No se pudo cargar el resumen');
+    expect(text()).toContain('Paciente a2');
+    expect(component.errorCarga()).toBe('');
+
+    doctors.summary$ = of(SUMMARY);
+    button('Reintentar').click();
+    fixture.detectChanges();
+    expect(summaryCard().error()).toBe(false);
+    expect(summaryCard().summary()).toEqual(SUMMARY);
+  });
+
+  it('una consulta nueva cancela la anterior, y salir del panel cancela la que esté en curso', () => {
+    const first = new Subject<DoctorDailySummary>();
+    const second = new Subject<DoctorDailySummary>();
+    doctors.summary$ = first;
+    fixture.detectChanges();
+    doctors.summary$ = second;
+    component.refreshSummary();
+
+    expect(first.observed).toBe(false);
+    expect(second.observed).toBe(true);
+
+    fixture.destroy();
+    expect(second.observed).toBe(false);
+  });
+
+  it('muestra una sola tarjeta de resumen: propia en escritorio e incrustada en móvil', () => {
+    fixture.detectChanges();
+    expect(summaryCards().length).toBe(1);
+    expect(summaryCard().embedded()).toBe(false);
+
+    breakpoint.next({ matches: false });
+    fixture.detectChanges();
+    expect(summaryCards().length).toBe(1);
+    expect(summaryCard().embedded()).toBe(true);
+    expect(doctors.summaryCalls.length).toBe(1);
   });
 });

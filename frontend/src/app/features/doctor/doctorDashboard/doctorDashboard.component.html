@@ -23,6 +23,11 @@
           <svg lucideCalendar [size]="18" class="text-[#4e92d9]"></svg>
           <span class="capitalize">{{ formatDate(today) }}</span>
         </div>
+
+        <!-- Resumen del día: en móvil va al pie de esta tarjeta -->
+        @if (!isDesktop()) {
+          <ng-container [ngTemplateOutlet]="dailySummaryCard"></ng-container>
+        }
       </div>
 
       <!-- Atención sin cita -->
@@ -44,6 +49,11 @@
           </p>
         </div>
       </button>
+
+      <!-- Resumen del día: en escritorio es una tarjeta propia -->
+      @if (isDesktop()) {
+        <ng-container [ngTemplateOutlet]="dailySummaryCard"></ng-container>
+      }
 
       @if (errorCarga()) {
         <div
@@ -208,6 +218,17 @@
     </div>
   </div>
 </div>
+
+<!-- Una sola tarjeta de resumen; su lugar depende del ancho de la pantalla -->
+<ng-template #dailySummaryCard>
+  <app-daily-summary-card
+    [summary]="dailySummary()"
+    [loading]="summaryStatus() === 'loading'"
+    [error]="summaryStatus() === 'error'"
+    [embedded]="!isDesktop()"
+    (retry)="refreshSummary()"
+  />
+</ng-template>
 
 <!-- Modal de confirmación -->
 <app-confirm-modal
