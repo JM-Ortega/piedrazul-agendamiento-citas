@@ -19,3 +19,19 @@ export function toIsoDateString(date: Date): string {
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
+
+/**
+ * Fecha de hoy en Colombia como 'yyyy-mm-dd', sin depender de la zona horaria
+ * del equipo ni de UTC (que cambia de día a las 7 p. m. en Colombia).
+ */
+export function todayInColombia(): string {
+  const parts = new Intl.DateTimeFormat('es-CO', {
+    timeZone: 'America/Bogota',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const part = (type: 'year' | 'month' | 'day') =>
+    parts.find((p) => p.type === type)!.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}

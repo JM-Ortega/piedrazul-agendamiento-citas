@@ -21,7 +21,7 @@
           class="flex items-center gap-2 text-gray-700 text-sm pt-3 border-t border-gray-100"
         >
           <svg lucideCalendar [size]="18" class="text-[#4e92d9]"></svg>
-          <span class="capitalize">{{ formatDate(today) }}</span>
+          <span class="capitalize">{{ formatDate(today()) }}</span>
         </div>
 
         <!-- Resumen del día: en móvil va al pie de esta tarjeta -->
@@ -70,27 +70,51 @@
       class="bg-white rounded-2xl shadow-lg border-2 border-blue-100 p-4 lg:p-5"
     >
       <div class="flex items-center justify-between mb-3 flex-wrap gap-3">
-        <h2 class="text-[#163c63] text-xl">Citas de Hoy</h2>
+        <h2 class="text-[#163c63] text-xl" aria-live="polite">
+          Citas de Hoy
+          @if (selectedPatient(); as patient) {
+            de {{ patient.firstName }} {{ patient.lastName }}
+          }
+        </h2>
         <app-pagination
           [pagination]="pagination()"
           (pageChange)="onPageChange($event)"
         />
       </div>
 
+      <div class="mb-3">
+        <app-patient-quick-search
+          [selectedPatient]="selectedPatient()"
+          (patientSelected)="onPatientSelected($event)"
+          (cleared)="onClearPatientFilter()"
+        />
+      </div>
+
       @if (todaysAppointments().length === 0) {
-        <div class="text-center py-12">
+        <div class="text-center py-12" role="status">
           <svg
             lucideCalendar
             [size]="64"
             class="mx-auto text-gray-300 mb-4"
           ></svg>
           <p class="text-gray-500 text-xl">
-            No tiene citas programadas para hoy
+            @if (loadingAppointments()) {
+              Cargando citas…
+            } @else if (errorCarga()) {
+              No se pudieron cargar las citas
+            } @else if (selectedPatient(); as patient) {
+              {{ patient.firstName }} {{ patient.lastName }} no tiene citas
+              programadas con usted para hoy
+            } @else {
+              No tiene citas programadas para hoy
+            }
           </p>
         </div>
       } @else {
         <div
-          class="border-2 border-blue-100 rounded-xl divide-y divide-blue-100"
+          class="border-2 border-blue-100 rounded-xl divide-y divide-blue-100 transition-opacity duration-200 motion-reduce:transition-none"
+          [class.opacity-60]="loadingAppointments()"
+          [attr.aria-busy]="loadingAppointments()"
         >
           @for (apt of todaysAppointments(); track apt.idAppointment) {
             <div

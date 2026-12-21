@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { signal } from '@angular/core';
+import { Component, EventEmitter, Input, Output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
@@ -16,17 +16,29 @@ import { DoctorService } from '../../../core/services/doctor.service';
 import { AppointmentsPatient } from '../../../shared/models/dtos/appointments.dto';
 import { DoctorDailySummary } from '../../../shared/models/dtos/doctorDailySummary.dto';
 import { PageResponse } from '../../../shared/models/dtos/pageResponse.dto';
+import { PatientQuickResult } from '../../../shared/models/dtos/patientQuickResult.dto';
+import { todayInColombia } from '../../../shared/helpers/transformDateLocal';
 import { Doctor } from '../../../shared/models/interfaces/doctor.model';
 import { PaginationComponent } from '../../../designSystem/molecules/pagination/pagination.component';
 import { DailySummaryCardComponent } from '../../../designSystem/organisms/dailySummaryCard/dailySummaryCard.component';
+import { PatientQuickSearchComponent } from '../../../designSystem/organisms/patientQuickSearch/patientQuickSearch.component';
 import { ConfirmModalComponent } from '../../../designSystem/organisms/confirmModal/confirmModal.component';
 
-function todayIso(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+@Component({ selector: 'app-patient-quick-search', template: '' })
+class StubQuickSearchComponent {
+  @Input() selectedPatient: PatientQuickResult | null = null;
+  @Output() patientSelected = new EventEmitter<PatientQuickResult>();
+  @Output() cleared = new EventEmitter<void>();
 }
 
-const TODAY = todayIso();
+const TODAY = todayInColombia();
+
+const PATIENT: PatientQuickResult = {
+  id: 'p1',
+  identification: 'doc-a2',
+  firstName: 'Luis',
+  lastName: 'Paz',
+};
 
 const appointment = (
   idAppointment: string,
@@ -90,6 +102,10 @@ class FakeDoctorService {
   summaryCalls: string[] = [];
   agendaCalls: [string, number, number][] = [];
   unassistedCalls: [string, string][] = [];
+  patientAgenda$: Observable<PageResponse<AppointmentsPatient>> = of(
+    page([appointment('a2', 'AGENDADA', '09:00:00')])
+  );
+  patientAgendaCalls: unknown[][] = [];
 
   getMe() {
     return this.me$;
@@ -97,6 +113,10 @@ class FakeDoctorService {
   getDoctorDailyAgenda(date: string, pageNumber: number, size: number) {
     this.agendaCalls.push([date, pageNumber, size]);
     return this.agenda$;
+  }
+  getAppointmentsByDoctor(...args: unknown[]) {
+    this.patientAgendaCalls.push(args);
+    return this.patientAgenda$;
   }
   getDoctorDailySummary(date: string) {
     this.summaryCalls.push(date);
@@ -125,6 +145,15 @@ describe('DoctorDashboardComponent', () => {
   const modal = () =>
     fixture.debugElement.query(By.directive(ConfirmModalComponent))
       .componentInstance as ConfirmModalComponent;
+  const search = () =>
+    fixture.debugElement.query(By.directive(StubQuickSearchComponent))
+      .componentInstance as StubQuickSearchComponent;
+  const selectPatient = () => {
+    search().patientSelected.emit(PATIENT);
+    fixture.detectChanges();
+  };
+  const shownAppointments = () =>
+    component.todaysAppointments().map((a) => a.idAppointment);
   const summaryCards = () =>
     fixture.debugElement.queryAll(By.directive(DailySummaryCardComponent));
   const summaryCard = () =>
@@ -160,6 +189,10 @@ describe('DoctorDashboardComponent', () => {
         },
       ],
     });
+    TestBed.overrideComponent(DoctorDashboardComponent, {
+      remove: { imports: [PatientQuickSearchComponent] },
+      add: { imports: [StubQuickSearchComponent] },
+    });
     const router = TestBed.inject(Router);
     navigations = [];
     router.navigate = ((commands: unknown[], extras: unknown) => {
@@ -171,7 +204,10 @@ describe('DoctorDashboardComponent', () => {
     component = fixture.componentInstance;
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it('muestra al médico y su agenda de hoy sin canceladas, primero las agendadas por hora', () => {
     fixture.detectChanges();
@@ -365,5 +401,99 @@ describe('DoctorDashboardComponent', () => {
     expect(summaryCards().length).toBe(1);
     expect(summaryCard().embedded()).toBe(true);
     expect(doctors.summaryCalls.length).toBe(1);
+  });
+
+  // ── Búsqueda de paciente en las citas de hoy ─────────────────────
+
+  it('al elegir un paciente pide sus citas con este médico y la fecha de hoy', () => {
+    fixture.detectChanges();
+    selectPatient();
+
+    expect(doctors.patientAgendaCalls).toEqual([
+      ['d1', 0, 10, { patientId: 'p1', date: TODAY }],
+    ]);
+    expect(shownAppointments()).toEqual(['a2']);
+    expect(text()).toContain('Citas de Hoy de Luis Paz');
+    expect(search().selectedPatient).toEqual(PATIENT);
+  });
+
+  it('conserva al paciente y la fecha al cambiar de página y tras marcar una inasistencia', () => {
+    fixture.detectChanges();
+    selectPatient();
+
+    component.onPageChange(1);
+    chooseOutcome('a2', 'No asistió');
+    modal().confirmed.emit();
+
+    const filters = { patientId: 'p1', date: TODAY };
+    expect(doctors.patientAgendaCalls.slice(1)).toEqual([
+      ['d1', 1, 10, filters],
+      ['d1', 0, 10, filters],
+    ]);
+    expect(doctors.agendaCalls.length).toBe(1);
+  });
+
+  it('si el paciente no tiene citas hoy lo indica con su nombre', () => {
+    doctors.patientAgenda$ = of(page([]));
+    fixture.detectChanges();
+    selectPatient();
+    expect(text()).toContain(
+      'Luis Paz no tiene citas programadas con usted para hoy'
+    );
+  });
+
+  it('al quitar el paciente vuelve a toda la agenda de hoy', () => {
+    fixture.detectChanges();
+    selectPatient();
+
+    search().cleared.emit();
+    fixture.detectChanges();
+
+    expect(doctors.agendaCalls).toEqual([
+      [TODAY, 0, 10],
+      [TODAY, 0, 10],
+    ]);
+    expect(search().selectedPatient).toBeNull();
+    expect(shownAppointments()).toEqual(['a4', 'a2', 'a1']);
+  });
+
+  it('si la búsqueda falla muestra el error, no que el paciente esté sin citas', () => {
+    doctors.patientAgenda$ = throwError(() => ({
+      message: 'Servicio no disponible',
+    }));
+    fixture.detectChanges();
+    selectPatient();
+
+    expect(text()).toContain('Servicio no disponible');
+    expect(text()).toContain('No se pudieron cargar las citas');
+    expect(text()).not.toContain('no tiene citas');
+  });
+
+  it('mientras carga atenúa la lista, y una respuesta tardía no pisa la última consulta', () => {
+    fixture.detectChanges();
+    const late = new Subject<PageResponse<AppointmentsPatient>>();
+    doctors.patientAgenda$ = late;
+    selectPatient();
+    expect(el().querySelector('[aria-busy="true"]')).not.toBeNull();
+
+    search().cleared.emit();
+    fixture.detectChanges();
+    expect(late.observed).toBe(false);
+    expect(shownAppointments()).toEqual(['a4', 'a2', 'a1']);
+  });
+
+  it('si pasa la medianoche en Colombia con el panel abierto, busca en el nuevo día', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-21T04:59:00Z')); // 20 dic, 23:59
+    leaveAndReturn();
+    expect(doctors.agendaCalls.at(-1)![0]).toBe('2026-12-20');
+
+    vi.setSystemTime(new Date('2026-12-21T05:01:00Z')); // 21 dic, 00:01
+    selectPatient();
+    expect(doctors.patientAgendaCalls.at(-1)![3]).toEqual({
+      patientId: 'p1',
+      date: '2026-12-21',
+    });
+    expect(doctors.summaryCalls.at(-1)).toBe('2026-12-21');
   });
 });
