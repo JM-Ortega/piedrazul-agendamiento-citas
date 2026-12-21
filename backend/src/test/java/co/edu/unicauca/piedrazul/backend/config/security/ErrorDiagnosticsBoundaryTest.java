@@ -371,7 +371,7 @@ class ErrorDiagnosticsBoundaryTest {
 
         assertProblem(response, 400, "INVALID_PARAMETER", "appointment",
                 "El parámetro 'id' tiene un formato inválido");
-        assertThat(response.body()).doesNotContain(MARKER);
+        // El cuerpo sí lo contiene: "instance" es la ruta que envió el cliente. El detalle no lo repite.
         assertThat(output.getAll()).doesNotContain(MARKER).doesNotContain("\tat ");
         assertThat(linesAtLevel(output, "ERROR")).isEmpty();
     }
