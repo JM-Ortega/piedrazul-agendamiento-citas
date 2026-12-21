@@ -1,0 +1,38 @@
+.track,
+.arc {
+  fill: none;
+  stroke-width: 8;
+}
+
+.track {
+  stroke: #d9e9f8;
+}
+
+.arc {
+  stroke: #215c98;
+  stroke-linecap: round;
+  stroke-dasharray: var(--progress) 100;
+  transition: stroke-dasharray 600ms ease-out;
+}
+
+.bar {
+  width: calc(var(--progress) * 1%);
+  transition: width 600ms ease-out;
+}
+
+/* Al aparecer, el avance crece desde 0 */
+@starting-style {
+  .arc {
+    stroke-dasharray: 0 100;
+  }
+  .bar {
+    width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arc,
+  .bar {
+    transition: none;
+  }
+}

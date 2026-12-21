@@ -14,6 +14,8 @@ type TooltipPosition = 'top' | 'bottom' | 'left' | 'right';
  * Átomo de Tooltip del Design System. Se aplica a cualquier elemento con
  * [appTooltip]="'texto'". Se renderiza en document.body (no dentro del
  * elemento) para no cortarse por overflow-hidden de contenedores padres.
+ * Aparece al pasar el ratón o al enfocar con el teclado, y Escape lo cierra.
+ * Un salto de línea (`\n`) en el texto parte el tooltip en varias líneas.
  */
 @Directive({
   selector: '[appTooltip]',
@@ -23,6 +25,8 @@ export class TooltipDirective implements OnDestroy {
   @Input('appTooltip') text = '';
   @Input() appTooltipPosition: TooltipPosition = 'top';
   @Input() appTooltipDelay = 300;
+  /** Si es `true`, un clic o toque muestra el tooltip en vez de ocultarlo. */
+  @Input() appTooltipOnClick = false;
 
   private host = inject(ElementRef<HTMLElement>);
   private renderer = inject(Renderer2);
@@ -38,8 +42,23 @@ export class TooltipDirective implements OnDestroy {
     this.showTimeout = setTimeout(() => this.show(), this.appTooltipDelay);
   }
 
-  @HostListener('mouseleave')
+  @HostListener('focusin', ['$event'])
+  onFocusIn(event: FocusEvent): void {
+    // Solo con teclado: un clic también enfoca, pero no debe abrir el tooltip.
+    if ((event.target as HTMLElement).matches(':focus-visible')) {
+      this.onMouseEnter();
+    }
+  }
+
   @HostListener('click')
+  onClick(): void {
+    this.onLeave();
+    if (this.appTooltipOnClick && this.text) this.show();
+  }
+
+  @HostListener('mouseleave')
+  @HostListener('focusout')
+  @HostListener('keydown.escape')
   onLeave(): void {
     this.clearTimers();
     this.destroyTooltip();

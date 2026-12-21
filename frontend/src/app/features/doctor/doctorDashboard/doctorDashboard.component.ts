@@ -1,11 +1,15 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   OnInit,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import {
   LucideCalendar,
@@ -18,17 +22,29 @@ import {
   LucideUserPlus,
   LucideUserX,
 } from '@lucide/angular';
+import {
+  catchError,
+  map,
+  of,
+  Subject,
+  Subscription,
+  switchMap,
+  tap,
+} from 'rxjs';
 import { DoctorService } from '../../../core/services/doctor.service';
 import { ButtonComponent } from '../../../designSystem/atoms/button/button.component';
 import { TooltipDirective } from '../../../designSystem/atoms/tooltip/tooltip.directive';
 import { PaginationComponent } from '../../../designSystem/molecules/pagination/pagination.component';
 import { ConfirmModalComponent } from '../../../designSystem/organisms/confirmModal/confirmModal.component';
+import { DailySummaryCardComponent } from '../../../designSystem/organisms/dailySummaryCard/dailySummaryCard.component';
+import { PatientQuickSearchComponent } from '../../../designSystem/organisms/patientQuickSearch/patientQuickSearch.component';
 import { PaginatedState } from '../../../shared/helpers/paginatedState';
 import {
   parseLocalDateString,
-  toIsoDateString,
+  todayInColombia,
 } from '../../../shared/helpers/transformDateLocal';
 import { AppointmentsPatient } from '../../../shared/models/dtos/appointments.dto';
+import { PatientQuickResult } from '../../../shared/models/dtos/patientQuickResult.dto';
 import { AppError } from '../../../shared/models/interfaces/apiError.model';
 import { Doctor } from '../../../shared/models/interfaces/doctor.model';
 import { FormatoPipe } from '../../../shared/pipes/formatoPipe';
@@ -36,7 +52,7 @@ import { FormatoPipe } from '../../../shared/pipes/formatoPipe';
 /**
  * Panel principal del médico autenticado.
  *
- * Muestra los datos del doctor logueado y su agenda del día actual
+ * Muestra los datos del doctor logueado, el resumen y la agenda del día actual
  *   Permite marcar una cita como atendida
  * (redirige a control médico) o como no asistida (actualiza el estado
  * in-place), y da acceso directo a la atención de pacientes sin cita previa.
@@ -56,9 +72,12 @@ import { FormatoPipe } from '../../../shared/pipes/formatoPipe';
     LucideUser,
     LucideUserPlus,
     LucideUserX,
+    NgTemplateOutlet,
     ButtonComponent,
+    DailySummaryCardComponent,
     ConfirmModalComponent,
     PaginationComponent,
+    PatientQuickSearchComponent,
     TooltipDirective,
   ],
 })
@@ -67,8 +86,8 @@ export class DoctorDashboardComponent implements OnInit {
   private doctorService = inject(DoctorService);
   private router = inject(Router);
 
-  /** Fecha de hoy en formato ISO (`yyyy-MM-dd`) */
-  today = toIsoDateString(new Date());
+  /** Fecha de hoy en Colombia, en formato ISO (`yyyy-MM-dd`). */
+  today = signal(todayInColombia());
 
   // ── Signals de datos ─────────────────────────────────────────────
 
@@ -83,6 +102,34 @@ export class DoctorDashboardComponent implements OnInit {
   private appointmentsState = new PaginatedState<AppointmentsPatient>();
   pagination = this.appointmentsState.pagination;
   readonly PAGE_SIZE = 10;
+
+  /** Paciente elegido en el buscador; `null` muestra toda la agenda de hoy. */
+  selectedPatient = signal<PatientQuickResult | null>(null);
+
+  loadingAppointments = signal(true);
+  /** Consulta de citas en curso (se cancela si llega otra). */
+  private appointmentsRequest: Subscription | null = null;
+
+  // ── Resumen del día ──────────────────────────────────────────────
+
+  /** Último resumen recibido; se descarta si es de otro día. */
+  dailySummary = computed(() => {
+    const summary = this.doctorService.dailySummary();
+    return summary?.date === this.today() ? summary : null;
+  });
+
+  /** Estado de la última consulta del resumen. */
+  summaryStatus = signal<'loading' | 'ready' | 'error'>('loading');
+
+  private summaryRefresh$ = new Subject<void>();
+
+  /** Coincide con el breakpoint `lg` de Tailwind que usa la plantilla. */
+  isDesktop = toSignal(
+    inject(BreakpointObserver)
+      .observe('(min-width: 64rem)')
+      .pipe(map((state) => state.matches)),
+    { requireSync: true }
+  );
 
   // ── Signals de UI: modal de confirmación ────────────────────────
 
@@ -117,7 +164,7 @@ export class DoctorDashboardComponent implements OnInit {
   todaysAppointments = computed(() =>
     [...this.appointmentsState.content()]
       .filter(
-        (a) => a.date === this.today && a.appointmentState !== 'CANCELADA'
+        (a) => a.date === this.today() && a.appointmentState !== 'CANCELADA'
       )
       .sort((a, b) => {
         const stateOrder: Record<string, number> = {
@@ -134,11 +181,35 @@ export class DoctorDashboardComponent implements OnInit {
 
   // ── Ciclo de vida ─────────────────────────────────────────────────
 
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.appointmentsRequest?.unsubscribe());
+
+    // `switchMap` cancela la consulta anterior si llega una nueva; al salir
+    // del panel se cancela la que esté en curso.
+    this.summaryRefresh$
+      .pipe(
+        tap(() => this.summaryStatus.set('loading')),
+        switchMap(() =>
+          this.doctorService.getDoctorDailySummary(this.today()).pipe(
+            map(() => 'ready' as const),
+            catchError(() => of('error' as const))
+          )
+        ),
+        takeUntilDestroyed()
+      )
+      .subscribe((status) => this.summaryStatus.set(status));
+  }
+
   /**
-   * Carga el doctor autenticado y, si tiene éxito, dispara la carga
-   * inicial de su agenda diaria. Si falla, redirige a la raíz.
+   * Consulta el resumen del día, carga el doctor autenticado y, si tiene
+   * éxito, dispara la carga inicial de su agenda diaria. Si falla, redirige
+   * a la raíz.
+   *
+   * El router crea el panel cada vez que se entra o se vuelve a él (también
+   * tras registrar una atención), así que el resumen siempre se refresca.
    */
   ngOnInit(): void {
+    this.refreshSummary();
     this.doctorService.getMe().subscribe({
       next: (doctor) => {
         this.currentDoctor.set(doctor);
@@ -153,22 +224,73 @@ export class DoctorDashboardComponent implements OnInit {
 
   // ── Carga de datos / paginación ──────────────────────────────────
 
+  /** Vuelve a consultar el resumen del día. */
+  refreshSummary(): void {
+    this.summaryRefresh$.next();
+  }
+
   /**
-   * Carga una página de la agenda diaria del doctor autenticado.
+   * Carga una página de las citas de hoy: toda la agenda del doctor o, si hay
+   * un paciente elegido, solo las de ese paciente con este doctor. Siempre
+   * envía la fecha de hoy.
    *
    * @param pageNumber - Índice de página (base 0). Por defecto 0.
    */
   private loadAppointments(pageNumber = 0): void {
+    const doctor = this.currentDoctor();
+    if (!doctor) return; // se carga en cuanto se identifique al doctor
+
+    this.syncToday();
     this.errorCarga.set('');
-    this.doctorService
-      .getDoctorDailyAgenda(this.today, pageNumber, this.PAGE_SIZE)
-      .subscribe({
-        next: (response) => this.appointmentsState.set(response),
-        error: (err: AppError) => {
-          this.errorCarga.set(err.message);
-          this.appointmentsState.clear();
-        },
-      });
+    this.loadingAppointments.set(true);
+    this.appointmentsRequest?.unsubscribe();
+
+    const date = this.today();
+    const patient = this.selectedPatient();
+    const request = patient
+      ? this.doctorService.getAppointmentsByDoctor(
+          doctor.id,
+          pageNumber,
+          this.PAGE_SIZE,
+          { patientId: patient.id, date }
+        )
+      : this.doctorService.getDoctorDailyAgenda(
+          date,
+          pageNumber,
+          this.PAGE_SIZE
+        );
+
+    this.appointmentsRequest = request.subscribe({
+      next: (response) => {
+        this.appointmentsState.set(response);
+        this.loadingAppointments.set(false);
+      },
+      error: (err: AppError) => {
+        this.errorCarga.set(err.message);
+        this.appointmentsState.clear();
+        this.loadingAppointments.set(false);
+      },
+    });
+  }
+
+  /** Si el panel quedó abierto y ya es otro día, pasa a ese día. */
+  private syncToday(): void {
+    const today = todayInColombia();
+    if (today === this.today()) return;
+    this.today.set(today);
+    this.refreshSummary();
+  }
+
+  /** Muestra solo las citas de hoy del paciente elegido en el buscador. */
+  onPatientSelected(patient: PatientQuickResult): void {
+    this.selectedPatient.set(patient);
+    this.loadAppointments();
+  }
+
+  /** Quita el paciente elegido y vuelve a toda la agenda de hoy. */
+  onClearPatientFilter(): void {
+    this.selectedPatient.set(null);
+    this.loadAppointments();
   }
 
   /**
@@ -248,6 +370,7 @@ export class DoctorDashboardComponent implements OnInit {
       next: () => {
         this.closeModal();
         this.loadAppointments();
+        this.refreshSummary();
       },
       error: (err: AppError) => {
         this.isMarkingAttended.set(false);

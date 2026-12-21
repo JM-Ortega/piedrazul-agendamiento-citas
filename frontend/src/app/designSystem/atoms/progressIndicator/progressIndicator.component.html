@@ -1,0 +1,32 @@
+<div
+  role="progressbar"
+  aria-valuemin="0"
+  [attr.aria-valuemax]="max()"
+  [attr.aria-valuenow]="value()"
+  [attr.aria-valuetext]="value() + ' de ' + max()"
+  [attr.aria-label]="label()"
+  [style.--progress]="percent()"
+>
+  @if (shape() === 'ring') {
+    <div class="relative size-19">
+      <svg viewBox="0 0 76 76" class="size-full -rotate-90" aria-hidden="true">
+        <circle class="track" cx="38" cy="38" r="30" />
+        <circle
+          class="arc"
+          [class.opacity-0]="percent() === 0"
+          cx="38"
+          cy="38"
+          r="30"
+          pathLength="100"
+        />
+      </svg>
+      <div class="absolute inset-0 flex items-center justify-center">
+        <ng-content></ng-content>
+      </div>
+    </div>
+  } @else {
+    <div class="h-1.5 rounded-full bg-[#d9e9f8] overflow-hidden">
+      <div class="bar h-full rounded-full bg-[#215c98]"></div>
+    </div>
+  }
+</div>
