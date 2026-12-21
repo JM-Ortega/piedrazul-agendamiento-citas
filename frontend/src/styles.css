@@ -131,6 +131,7 @@ html {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
   .card-enter-animation {
     animation: none;
   }

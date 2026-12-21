@@ -6,11 +6,12 @@
       [loading]="loading()"
       [showButton]="false"
       (searchChange)="onSearchChange($event)"
+      (searchNow)="onSearchNow($event)"
     ></app-search-input>
 
     @if (showDropdown && results().length > 0) {
       <div
-        class="absolute z-20 mt-2 w-full bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden"
+        class="animate-fade-in absolute z-20 mt-2 w-full bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden"
       >
         @let total = pagination()?.totalElements ?? results().length;
         <div
@@ -56,16 +57,21 @@
           </button>
         }
       </div>
-    } @else if (showDropdown) {
+    } @else if (showDropdown && !loading()) {
       <div
-        class="absolute z-20 mt-2 w-full bg-white border border-gray-200 rounded-xl shadow-lg px-4 py-3 text-sm text-gray-400"
+        role="status"
+        class="animate-fade-in absolute z-20 mt-2 w-full bg-white border border-gray-200 rounded-xl shadow-lg px-4 py-3 text-sm text-gray-600"
       >
-        No se encontraron pacientes.
+        @if (searchFailed()) {
+          No se pudo buscar. Presione Enter para intentarlo de nuevo.
+        } @else {
+          No se encontraron pacientes.
+        }
       </div>
     }
   } @else {
     <div
-      class="flex items-center justify-between gap-3 bg-blue-50 border border-[#a7c9ec] rounded-xl px-4 py-3"
+      class="animate-fade-in flex items-center justify-between gap-3 bg-blue-50 border border-[#a7c9ec] rounded-xl px-4 py-3"
     >
       <div class="flex items-center gap-3">
         <div
