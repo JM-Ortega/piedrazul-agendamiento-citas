@@ -1,0 +1,38 @@
+<div class="bg-green-50 border-2 border-green-300 rounded-2xl p-4 sm:p-6">
+  <div class="flex items-center gap-3 mb-4">
+    <svg lucideCheckCircle class="text-green-500" [size]="28"></svg>
+    <h3 class="text-green-800 text-xl font-semibold">Paciente Encontrado</h3>
+  </div>
+  <div
+    class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-gray-700"
+  >
+    <div>
+      <p class="text-gray-500 text-sm">Nombre</p>
+      <p class="font-medium">
+        {{ patient().firstName }} {{ patient().lastName }}
+      </p>
+    </div>
+    <div>
+      <p class="text-gray-500 text-sm">Documento</p>
+      <p class="font-medium">{{ patient().identification }}</p>
+    </div>
+    <div>
+      <p class="text-gray-500 text-sm">Género</p>
+      <p class="font-medium">{{ patient().sex | formato }}</p>
+    </div>
+    <div>
+      <p class="text-gray-500 text-sm">Fecha de nacimiento</p>
+      <p class="font-medium">{{ formatLongDateEs(patient().birthDate) }}</p>
+    </div>
+    <div>
+      <p class="text-gray-500 text-sm">Edad</p>
+      <p class="font-medium">{{ calculateAge(patient().birthDate) }} años</p>
+    </div>
+    <div>
+      <p class="text-gray-500 text-sm">Celular</p>
+      <p class="font-medium">{{ patient().phone }}</p>
+    </div>
+  </div>
+
+  <ng-content></ng-content>
+</div>

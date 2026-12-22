@@ -13,6 +13,8 @@ import java.util.UUID;
  *
  * @param newAttempt      intento que se inserta (en curso o ya fallido antes de enviar)
  * @param resolvedAttempt intento en curso (PROCESSING) que se actualiza con su resultado
+ * @param recipientEmail  si no es nulo, el correo con el que se hace el intento, que se guarda en
+ *                        la notificación en la misma transacción; vacío si ya no hay ninguno
  */
 public record DispatchWrite(
         UUID scheduleId,
@@ -21,8 +23,22 @@ public record DispatchWrite(
         NotificationAttempt resolvedAttempt,
         DispatchFinish finish,
         Instant retryAt,
-        Instant now
+        Instant now,
+        String recipientEmail
 ) {
+
+    /** Escritura que no cambia el correo guardado. */
+    public DispatchWrite(
+            UUID scheduleId,
+            int expectedAttemptCount,
+            NotificationAttempt newAttempt,
+            NotificationAttempt resolvedAttempt,
+            DispatchFinish finish,
+            Instant retryAt,
+            Instant now
+    ) {
+        this(scheduleId, expectedAttemptCount, newAttempt, resolvedAttempt, finish, retryAt, now, null);
+    }
 
     public DispatchWrite {
         Objects.requireNonNull(scheduleId, "El schedule es obligatorio");
@@ -41,7 +57,7 @@ public record DispatchWrite(
             DispatchFinish finish,
             Instant now
     ) {
-        return new DispatchWrite(scheduleId, expectedAttemptCount, attempt, null, finish, null, now);
+        return new DispatchWrite(scheduleId, expectedAttemptCount, attempt, null, finish, null, now, null);
     }
 
     public static DispatchWrite resolve(
@@ -52,7 +68,7 @@ public record DispatchWrite(
             Instant retryAt,
             Instant now
     ) {
-        return new DispatchWrite(scheduleId, expectedAttemptCount, null, attempt, finish, retryAt, now);
+        return new DispatchWrite(scheduleId, expectedAttemptCount, null, attempt, finish, retryAt, now, null);
     }
 
     public static DispatchWrite finishOnly(
@@ -61,7 +77,12 @@ public record DispatchWrite(
             DispatchFinish finish,
             Instant now
     ) {
-        return new DispatchWrite(scheduleId, expectedAttemptCount, null, null, finish, null, now);
+        return new DispatchWrite(scheduleId, expectedAttemptCount, null, null, finish, null, now, null);
+    }
+
+    public DispatchWrite withRecipientEmail(String email) {
+        return new DispatchWrite(
+                scheduleId, expectedAttemptCount, newAttempt, resolvedAttempt, finish, retryAt, now, email);
     }
 
     /** Número de intentos que tendrá la notificación si la escritura se aplica. */

@@ -1,6 +1,7 @@
 package co.edu.unicauca.piedrazul.backend.notifications.application;
 
 import co.edu.unicauca.piedrazul.backend.appointment.eligibility.AppointmentEligibility;
+import co.edu.unicauca.piedrazul.backend.appointment.eligibility.AppointmentPatientContact;
 import co.edu.unicauca.piedrazul.backend.notifications.application.exception.NotificationDispatchException;
 import co.edu.unicauca.piedrazul.backend.notifications.application.template.TemplateRenderer;
 import co.edu.unicauca.piedrazul.backend.notifications.domain.message.ChannelMessage;
@@ -30,7 +31,8 @@ import java.util.regex.Pattern;
  * <ol>
  *   <li>elegibilidad actual de notificación y schedule (leída fresca, bajo bloqueo) y, si el
  *       tipo lo exige, de la cita;</li>
- *   <li>proveedor, restricciones de consola (W0a), destinatario y contenido;</li>
+ *   <li>proveedor, restricciones de consola (W0a), destinatario (en un recordatorio, con el correo
+ *       que tenga la ficha en ese momento) y contenido;</li>
  *   <li>intento en curso (PROCESSING) confirmado antes de invocar al proveedor;</li>
  *   <li>vigencia comprobada con un reloj fresco y, si el tipo lo exige, estado confirmado de la
  *       cita leído de nuevo justo antes de la entrega, sin bloqueos sobre el proveedor;</li>
@@ -70,6 +72,7 @@ public class NotificationDispatcherService {
     private final ChannelFallbackPolicy fallbackPolicy;
     private final RecipientEmailPolicy emailPolicy;
     private final AppointmentEligibility appointmentEligibility;
+    private final AppointmentPatientContact patientContact;
     private final boolean consoleSensitiveDiagnosticEnabled;
     private final Clock clock;
 
@@ -87,6 +90,7 @@ public class NotificationDispatcherService {
             ChannelFallbackPolicy fallbackPolicy,
             RecipientEmailPolicy emailPolicy,
             AppointmentEligibility appointmentEligibility,
+            AppointmentPatientContact patientContact,
             boolean consoleSensitiveDiagnosticEnabled,
             Clock clock
     ) {
@@ -98,6 +102,8 @@ public class NotificationDispatcherService {
         this.emailPolicy = emailPolicy;
         this.appointmentEligibility = Objects.requireNonNull(
                 appointmentEligibility, "La elegibilidad de citas es obligatoria");
+        this.patientContact = Objects.requireNonNull(
+                patientContact, "El contacto del paciente es obligatorio");
         this.consoleSensitiveDiagnosticEnabled = consoleSensitiveDiagnosticEnabled;
         this.clock = Objects.requireNonNull(clock, "El reloj es obligatorio");
     }
@@ -227,6 +233,8 @@ public class NotificationDispatcherService {
                 now
         );
 
+        String recipientEmail = currentRecipientEmail(run, channel);
+
         // Destinatario y contenido se validan antes de cualquier medición del proveedor.
         run.stage = "prepare";
         Prepared prepared = prepare(notification, channel);
@@ -237,7 +245,7 @@ public class NotificationDispatcherService {
             return afterNonAcceptance(
                     run,
                     DispatchWrite.insert(run.scheduleId(), run.expectedAttemptCount, attempt,
-                            finishWithoutAcceptance(fallbackAvailable), now),
+                            finishWithoutAcceptance(fallbackAvailable), now).withRecipientEmail(recipientEmail),
                     attempt,
                     prepared.rejection().code(),
                     triedChannels,
@@ -255,7 +263,8 @@ public class NotificationDispatcherService {
         attempt.markProcessing(now);
 
         if (!write(run, DispatchWrite.insert(
-                run.scheduleId(), run.expectedAttemptCount, attempt, DispatchFinish.CONTINUE, now))) {
+                run.scheduleId(), run.expectedAttemptCount, attempt, DispatchFinish.CONTINUE, now)
+                .withRecipientEmail(recipientEmail))) {
             return Step.DONE;
         }
 
@@ -288,6 +297,31 @@ public class NotificationDispatcherService {
 
         run.stage = "resolve";
         return resolve(run, attempt, outcome, fallbackAvailable, triedChannels);
+    }
+
+    /**
+     * En los tipos que lo exigen, sustituye el correo guardado al encolar por el que tiene la ficha
+     * ahora, antes de validarlo. Una ficha sin correo no cae de vuelta a la copia antigua, y un
+     * error de lectura se propaga: nunca se envía a una dirección que no se pudo confirmar.
+     *
+     * @return el correo que debe guardarse con el intento, o nulo si no cambió
+     */
+    private String currentRecipientEmail(Run run, NotificationChannel channel) {
+        Notification notification = run.notification;
+
+        if (channel != NotificationChannel.EMAIL || !notification.getType().usesCurrentPatientEmail()) {
+            return null;
+        }
+
+        run.stage = "recipient";
+        String current = patientContact.currentEmail(notification.getAggregate().id()).orElse("");
+
+        if (current.equals(notification.getRecipient().email())) {
+            return null;
+        }
+
+        notification.useRecipientEmail(current);
+        return current;
     }
 
     private Step resolve(

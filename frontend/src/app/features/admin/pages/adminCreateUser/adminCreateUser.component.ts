@@ -21,6 +21,7 @@ import {
 } from '@lucide/angular';
 import { ButtonComponent } from '../../../../designSystem/atoms/button/button.component';
 import { InputComponent } from '../../../../designSystem/atoms/input/input.component';
+import { EmailInputComponent } from '../../../../designSystem/molecules/emailInput/emailInput.component';
 import { SelectComponent } from '../../../../designSystem/atoms/select/select.component';
 import {
   getDocumentIdMaxLength,
@@ -73,6 +74,7 @@ type Role = 'doctor' | 'scheduler';
     LucideUserPlus,
     LucidePhone,
     InputComponent,
+    EmailInputComponent,
     ButtonComponent,
     SelectComponent,
     ToSelectOptionsPipe,
@@ -195,10 +197,9 @@ export class AdminCreateUserComponent implements OnInit {
         this.cdr.markForCheck();
       },
       error: (err: AppError) => {
-        this.isSubmitting = false;
-        this.submitError = err.message;
+        this.loadErrorSpecialties = err.message;
+        this.loadingSpecialties = false;
         this.cdr.markForCheck();
-        scrollToElementById('submit-error-banner');
       },
     });
     this.loadingDocumentTypes = true;

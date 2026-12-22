@@ -202,6 +202,11 @@ public class AppointmentConfig {
     }
 
     @Bean
+    public GetDoctorDailySummaryUseCase getDoctorDailySummaryUseCase(AppointmentRepository appointmentRepository) {
+        return new GetDoctorDailySummaryUseCaseImpl(appointmentRepository);
+    }
+
+    @Bean
     public CheckExistenceByDocAndStateUseCase checkExistenceByDocAndStateUseCase(AppointmentRepository appointmentRepository) {
         return new CheckExistenceByDocAndStateUseCaseImpl(appointmentRepository);
     }

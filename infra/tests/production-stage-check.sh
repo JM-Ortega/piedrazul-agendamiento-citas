@@ -74,7 +74,7 @@ validate provision false true true true true true > "${TMP}/v.out" 2>&1 || true
 check "validate: el rechazo es un error visible que nombra el flag" grep -q '::error title=Etapa de producción::.*run_terraform_apply' "${TMP}/v.out"
 
 # ── 2. La etapa decide si admite el plan revisado ───────────────────────────
-gate() { "${STAGE}" plan-gate "$@"; } # <stage> <has_changes> <acción> <push_mode>
+gate() { "${STAGE}" plan-gate "$1" "$2" "$3" "${4-}" "${5-enabled}"; } # <stage> <has_changes> <acción> <push_mode> [evidencia de respaldos; por defecto enabled]
 for s in ordinary provision install; do
   for m in deferred enabled invalid ""; do
     check "plan-gate: ${s} sin cambios pasa (no habrá Apply), push ${m:-sin dato}" gate "$s" false no-op "$m"
@@ -112,6 +112,75 @@ done
 fails "plan-gate: has_changes inválido" gate ordinary "" no-op deferred
 fails "plan-gate: etapa deferred no planifica" gate deferred false no-op deferred
 fails "plan-gate: sin el modo de push el contrato no se puede evaluar" gate provision true create
+fails "plan-gate: sin la evidencia de respaldos el contrato no se puede evaluar (aridad)" "${STAGE}" plan-gate provision true create deferred
+fails "plan-gate: con argumentos de más tampoco" "${STAGE}" plan-gate provision true create deferred enabled extra
+
+# ── 2b. Respaldos automáticos del servidor ──────────────────────────────────
+# La evidencia sale del mismo saved plan (hcp-state.sh plan, watch_server_backups). Update,
+# create y replace exigen enabled; no-op y delete no la usan (delete lo rechaza la etapa).
+for s in ordinary provision; do
+  check "respaldos: ${s} admite el update con respaldos habilitados (true → true o false → true)" gate "$s" true update deferred enabled
+  for e in deactivation disabled unknown na "" garbage; do
+    fails "respaldos: ${s} rechaza el update con evidencia '${e:-vacía}'" gate "$s" true update deferred "$e"
+  done
+  for e in na enabled "" garbage; do
+    check "respaldos: ${s} conserva el no-op del servidor sin exigir evidencia de respaldos ('${e:-vacía}')" gate "$s" true no-op deferred "$e"
+  done
+  fails "respaldos: ${s} sigue rechazando la destrucción del servidor" gate "$s" true delete deferred na
+done
+for a in create replace; do
+  check "respaldos: provision ${a} con el servidor resultante habilitado conserva su autorización" gate provision true "$a" deferred enabled
+  for e in disabled unknown na deactivation "" garbage; do
+    fails "respaldos: provision ${a} rechaza el servidor resultante con evidencia '${e:-vacía}'" gate provision "true" "$a" deferred "$e"
+  done
+  fails "respaldos: ordinary sigue sin crear ni reemplazar aunque la evidencia sea buena (${a})" gate ordinary true "$a" deferred enabled
+  fails "respaldos: la retención de los push sigue exigida con evidencia buena (${a})" gate provision true "$a" enabled enabled
+  fails "respaldos: install sigue sin admitir cambios con evidencia buena (${a})" gate install true "$a" deferred enabled
+done
+fails "respaldos: install sigue sin admitir un update con evidencia buena" gate install true update deferred enabled
+for s in ordinary provision install; do
+  check "respaldos: sin cambios no se exige la evidencia (${s})" gate "$s" false no-op deferred ""
+done
+gate ordinary true update deferred deactivation > /dev/null 2> "${TMP}/gate.err" || true
+check "respaldos: la desactivación confirmada se nombra, explica la eliminación de las imágenes y descarta el plan" \
+  bash -c "grep -q 'DESACTIVA los respaldos' '${TMP}/gate.err' && grep -q 'elimina de inmediato todas las imágenes' '${TMP}/gate.err' && grep -q 'saved plan se descarta' '${TMP}/gate.err'"
+check "respaldos: el rechazo no fija un número de imágenes" bash -c "! grep -Eq '[0-9]+ (imágenes|respaldos|ranuras)|siete' '${TMP}/gate.err'"
+gate ordinary true update deferred disabled > /dev/null 2> "${TMP}/gate.err" || true
+check "respaldos: la configuración con respaldos deshabilitados se distingue de la desactivación" \
+  bash -c "grep -q 'deja los respaldos automáticos del servidor deshabilitados' '${TMP}/gate.err' && ! grep -q 'DESACTIVA' '${TMP}/gate.err'"
+gate ordinary true update deferred unknown > /dev/null 2> "${TMP}/gate.err" || true
+check "respaldos: la evidencia insuficiente se distingue y no se presenta como desactivación confirmada" \
+  bash -c "grep -q 'no hay evidencia suficiente' '${TMP}/gate.err' && ! grep -q 'DESACTIVA' '${TMP}/gate.err'"
+gate ordinary true update deferred garbage > /dev/null 2> "${TMP}/gate.err" || true
+check "respaldos: una evidencia fuera del vocabulario se rechaza como ausente o inválida" grep -q 'ausente o inválida' "${TMP}/gate.err"
+gate provision true replace deferred enabled > "${TMP}/gate.out" 2>&1 || true
+check "respaldos: un reemplazo advierte que los respaldos del servidor anterior no se conservan" \
+  bash -c "grep -q '::warning title=Respaldos::.*servidor anterior se eliminan con él' '${TMP}/gate.out'"
+gate provision true create deferred enabled > "${TMP}/gate.out" 2>&1 || true
+check "respaldos: la creación no emite esa advertencia" bash -c "! grep -q 'title=Respaldos' '${TMP}/gate.out'"
+
+# backups-gate: la última comprobación antes de confirmar el Apply
+bgate() { "${STAGE}" backups-gate "$@"; }
+for a in update create replace; do
+  check "backups-gate: ${a} con evidencia enabled pasa" bgate "$a" enabled
+  for e in deactivation disabled unknown na "" garbage; do
+    fails "backups-gate: ${a} con evidencia '${e:-vacía}' falla" bgate "$a" "$e"
+  done
+done
+check "backups-gate: no-op pasa con evidencia válida" bgate no-op na
+for e in na enabled disabled unknown ""; do
+  fails "backups-gate: delete se rechaza siempre (evidencia '${e:-vacía}')" bgate delete "$e"
+done
+for e in na "" garbage; do
+  check "backups-gate: no-op no exige evidencia de respaldos ('${e:-vacía}')" bgate no-op "$e"
+done
+for a in none ambiguous unknown "" "delete,create"; do
+  fails "backups-gate: acción no interpretable (${a:-vacía}) falla" bgate "$a" enabled
+done
+fails "backups-gate: sin evidencia (aridad) falla" "${STAGE}" backups-gate update
+fails "backups-gate: sin argumentos falla" "${STAGE}" backups-gate
+bgate update deactivation > /dev/null 2> "${TMP}/gate.err" || true
+check "backups-gate: el rechazo es un error visible de la cadena" grep -q '::error title=Etapa de producción::' "${TMP}/gate.err"
 
 # ── 3. Modo de los push ─────────────────────────────────────────────────────
 check "push-mode: sin definir → deferred" bash -c "[ \"\$('${STAGE}' push-mode '')\" = deferred ]"

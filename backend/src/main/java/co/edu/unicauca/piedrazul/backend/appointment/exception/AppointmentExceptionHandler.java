@@ -12,6 +12,8 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -25,20 +27,39 @@ public class AppointmentExceptionHandler extends BaseExceptionHandler {
             MethodArgumentNotValidException ex,
             HttpServletRequest request
     ) {
-        String detail = ex.getBindingResult()
-                .getFieldErrors()
-                .stream()
-                .map(error -> error.getField() + ": " + error.getDefaultMessage())
-                .findFirst()
-                .orElse("Error de validación");
+        log.warn("Error de validación en appointment");
+        return buildValidationProblem(ex, request, "appointment");
+    }
 
-        log.warn("Erro de validación: {}", detail);
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ProblemDetail handleMissingParameter(
+            MissingServletRequestParameterException ex,
+            HttpServletRequest request
+    ) {
+        log.warn("Parámetro faltante en el módulo appointment: {}", ex.getParameterName());
         return buildProblem(
                 HttpStatus.BAD_REQUEST,
-                "Error de validación",
-                detail,
+                "Solicitud inválida",
+                "El parámetro '" + ex.getParameterName() + "' es obligatorio",
                 "appointment",
-                "VALIDATION_ERROR",
+                "MISSING_PARAMETER",
+                request
+        );
+    }
+
+    // No se registra ni se devuelve el valor recibido: puede traer datos del cliente.
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex,
+            HttpServletRequest request
+    ) {
+        log.warn("Parámetro con formato inválido en el módulo appointment: {}", ex.getName());
+        return buildProblem(
+                HttpStatus.BAD_REQUEST,
+                "Solicitud inválida",
+                "El parámetro '" + ex.getName() + "' tiene un formato inválido",
+                "appointment",
+                "INVALID_PARAMETER",
                 request
         );
     }

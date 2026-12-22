@@ -22,6 +22,7 @@
     </div>
     <input
       type="text"
+      [attr.aria-label]="placeholder()"
       [formControl]="control"
       [placeholder]="placeholder()"
       class="flex-1 py-2 pr-2 text-sm text-gray-700 placeholder-gray-400 focus:outline-none bg-transparent min-w-0"
@@ -67,6 +68,7 @@
         </div>
         <input
           type="text"
+          [attr.aria-label]="placeholder()"
           [formControl]="control"
           [placeholder]="placeholder()"
           class="flex-1 py-3.5 pr-2 text-base text-gray-700 placeholder-gray-400 focus:outline-none bg-transparent"

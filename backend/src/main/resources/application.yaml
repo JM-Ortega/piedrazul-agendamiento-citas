@@ -65,6 +65,16 @@ server:
 app:
   timezone: ${APP_TIMEZONE:America/Bogota}
 
+  # Ayudas para escribir correos (GET /api/user/email-domains).
+  email:
+    # En el orden en que se sugieren.
+    common-domains: >-
+      gmail.com, hotmail.com, unicauca.edu.co, hotmail.es, outlook.com, yahoo.com, icloud.com,
+      yahoo.es, gmx.es, unimayor.edu.co, ut.edu.co, utencolombia.com, yahoo.com.mx, live.com,
+      mail.com, uniautonoma.edu.co, unicomfacauca.edu.co, yahoo.com.ar, yahoo.com.co
+    # Dominio de relleno para quien no tiene correo; solo se ofrece al personal.
+    no-email-domain: piedrazul.invalid
+
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
 

@@ -25,6 +25,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -125,6 +126,21 @@ class PatientControllerOwnershipTest {
         PatientResponse response = controller.findByDocument(OTHER.identification());
 
         assertThat(response.getId()).isEqualTo(OTHER_PERSON_ID);
+    }
+
+    @Test
+    void lookUpByDocumentFlagsAnAdultWhoStillHasAMinorDocument() {
+        PatientData adultWithIdentityCard = new PatientData(OTHER_PERSON_ID, null,
+                IdentificationType.TARJETA_IDENTIDAD, "1002003004", "Luis", "Mora",
+                "3000000000", null, null, LocalDate.now().minusYears(18), null);
+        when(patientService.findByDocumentNumber(adultWithIdentityCard.identification()))
+                .thenReturn(Optional.of(adultWithIdentityCard));
+        authenticateAs(UUID.randomUUID(), "SCHEDULER");
+
+        assertThat(controller.findByDocument(adultWithIdentityCard.identification())
+                .isDocumentTypeUpdateRequired()).isTrue();
+        assertThat(controller.findByDocument(OTHER.identification())
+                .isDocumentTypeUpdateRequired()).isFalse();
     }
 
     // ---- búsqueda por prefijo de documento ----

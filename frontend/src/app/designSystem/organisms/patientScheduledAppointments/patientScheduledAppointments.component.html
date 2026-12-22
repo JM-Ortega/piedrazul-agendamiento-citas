@@ -1,0 +1,71 @@
+<div class="mt-5">
+  <h4 class="text-[#163c63] font-semibold mb-2.5 flex items-center gap-2.5">
+    <span
+      class="inline-flex size-[30px] items-center justify-center rounded-lg bg-amber-100"
+    >
+      <svg
+        lucideCalendar
+        [size]="17"
+        class="shrink-0 text-amber-600"
+        aria-hidden="true"
+      ></svg>
+    </span>
+    Citas agendadas
+    @if (view().total > 0) {
+      <span
+        class="rounded-full border border-amber-300 bg-amber-100 px-[9px] py-0.5 text-xs font-semibold text-amber-800"
+      >
+        {{ view().total }}
+      </span>
+    }
+  </h4>
+
+  @if (view().loading) {
+    <p
+      class="rounded-xl border border-amber-300 bg-amber-100 p-4 text-center text-sm text-amber-900"
+    >
+      Cargando citas...
+    </p>
+  } @else if (view().error) {
+    <p
+      class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+    >
+      ⚠️ {{ view().error }}
+    </p>
+  } @else {
+    <!-- Móvil: fecha y hora arriba, médico debajo. Desde sm: una sola fila. -->
+    <ul
+      class="divide-y divide-amber-200 overflow-hidden rounded-xl border border-amber-300 text-[15px] font-medium text-amber-900"
+    >
+      @for (apt of view().appointments; track apt.idAppointment) {
+        <li
+          class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 bg-amber-100 px-5 py-3.5 sm:grid-cols-[2fr_1fr_2fr] sm:items-center"
+        >
+          <span>{{ formatLongDateEs(apt.date) }}</span>
+          <span class="flex items-center gap-1.5">
+            <svg lucideClock [size]="16" class="shrink-0 text-amber-700"></svg>
+            {{ apt.startTime.slice(0, 5) }}
+          </span>
+          <span class="col-span-2 flex items-center gap-1.5 sm:col-span-1">
+            <svg
+              lucideStethoscope
+              [size]="16"
+              class="shrink-0 text-amber-700"
+            ></svg>
+            {{ apt.doctorName || 'Médico no disponible' }}
+          </span>
+        </li>
+      } @empty {
+        <li class="bg-amber-100 p-4 text-center font-normal text-amber-900">
+          Este paciente no tiene citas agendadas.
+        </li>
+      }
+    </ul>
+    @if (view().total > view().appointments.length) {
+      <p class="mt-2 text-xs text-gray-500">
+        Mostrando las {{ view().appointments.length }} próximas de
+        {{ view().total }} citas agendadas.
+      </p>
+    }
+  }
+</div>

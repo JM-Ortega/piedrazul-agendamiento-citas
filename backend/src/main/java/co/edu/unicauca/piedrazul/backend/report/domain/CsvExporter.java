@@ -28,7 +28,7 @@ public class CsvExporter {
             out.write(0xBF);
 
             printer.printRecord(
-                    "Dr(a). " + report.doctorFullName()
+                    "Dr(a). " + report.doctorName()
                             + " | Total citas: " + report.total()
                             + " | Fecha: " + report.date()
             );

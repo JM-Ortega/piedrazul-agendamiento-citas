@@ -1,0 +1,23 @@
+<div class="min-h-screen bg-blue-50 py-5 px-4 md:px-8">
+  <div class="max-w-[1600px] mx-auto space-y-5">
+    <app-page-banner
+      heading="Pacientes"
+      description="Cree pacientes y consulte o edite su información"
+      actionLabel="Crear Paciente"
+      (action)="navigateToCreate()"
+    >
+      <svg icon lucideUsers [size]="28"></svg>
+      <svg actionIcon lucideUserPlus [size]="20"></svg>
+    </app-page-banner>
+
+    <app-patient-browser [infoExpanded]="true">
+      <div heading>
+        <h2 class="text-[#163c63] text-lg font-semibold">Buscar paciente</h2>
+        <p class="text-gray-600 text-sm">
+          Encuentre a un paciente para ver o editar sus datos y consultar sus
+          citas
+        </p>
+      </div>
+    </app-patient-browser>
+  </div>
+</div>

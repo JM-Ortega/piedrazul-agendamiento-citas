@@ -7,6 +7,7 @@ import co.edu.unicauca.piedrazul.backend.jackson.sanitization.Sanitize;
 import co.edu.unicauca.piedrazul.backend.shared.enums.SpecialtyCode;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -47,6 +48,8 @@ public class RegisterUnscheduledAttentionRequest {
     @NotNull(message = "La especialidad de atención es obligatoria")
     private SpecialtyCode specialty;
 
+    // opcional — puede venir vacío o null. @Size valida el valor ya saneado (el que se persiste, VARCHAR(700)).
     @Sanitize
-    private String medicalCheckup; // opcional — puede venir vacío o null
+    @Size(max = 700, message = "La observación no puede superar los 700 caracteres una vez procesada. Acórtela e intente de nuevo.")
+    private String medicalCheckup;
 }

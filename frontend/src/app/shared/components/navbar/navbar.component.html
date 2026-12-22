@@ -4,7 +4,10 @@
     class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between"
   >
     <!-- Logo -->
-    <a routerLink="/" class="flex items-center gap-3 cursor-pointer">
+    <a
+      [routerLink]="appService.homeRoute()"
+      class="flex items-center gap-3 cursor-pointer"
+    >
       <div class="bg-white rounded-full p-2">
         <svg lucideCalendar [size]="28" class="text-[#215c98]"></svg>
       </div>
@@ -17,7 +20,7 @@
     </a>
 
     <!-- Desktop Nav -->
-    <nav class="hidden md:flex items-center gap-2">
+    <nav class="hidden lg:flex items-center gap-2">
       @if (appService.hasRole('SCHEDULER')) {
         <a
           routerLink="/agendador"
@@ -61,6 +64,20 @@
         >
           <svg lucideCalendar [size]="20"></svg>
           Nueva Cita
+        </a>
+        <a
+          routerLink="/agendador/pacientes"
+          #rla16="routerLinkActive"
+          routerLinkActive
+          [class]="
+            'flex items-center gap-2 px-4 py-2 rounded-lg transition-all text-base ' +
+            (rla16.isActive
+              ? 'bg-white text-[#215c98]'
+              : 'text-white hover:bg-[#4e92d9]')
+          "
+        >
+          <svg lucideUserCheck [size]="20"></svg>
+          Pacientes
         </a>
       }
 
@@ -335,7 +352,7 @@
 
     <!-- Mobile Menu Button -->
     <button
-      class="md:hidden p-2 rounded-lg hover:bg-[#4e92d9]"
+      class="lg:hidden p-2 rounded-lg hover:bg-[#4e92d9]"
       (click)="menuOpen.set(!menuOpen())"
     >
       @if (menuOpen()) {
@@ -349,7 +366,7 @@
   <!-- Mobile Nav -->
   @if (menuOpen()) {
     <div
-      class="md:hidden bg-[#215c98] px-4 py-3 space-y-2 max-h-[calc(100vh-80px)] overflow-y-auto"
+      class="lg:hidden bg-[#215c98] px-4 py-3 space-y-2 max-h-[calc(100vh-80px)] overflow-y-auto"
     >
       @if (appService.hasRole('SCHEDULER')) {
         <a
@@ -375,6 +392,14 @@
         >
           <svg lucideCalendar [size]="20"></svg>
           Nueva Cita
+        </a>
+        <a
+          routerLink="/agendador/pacientes"
+          (click)="menuOpen.set(false)"
+          class="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-base hover:bg-[#4e92d9] text-white"
+        >
+          <svg lucideUserCheck [size]="20"></svg>
+          Pacientes
         </a>
       }
 
@@ -495,14 +520,14 @@
       }
 
       @if (!appService.currentRole()) {
-        <a
-          routerLink="/acceso"
-          (click)="menuOpen.set(false)"
+        <button
+          type="button"
+          (click)="menuOpen.set(false); goToLogin()"
           class="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-base hover:bg-[#4e92d9] text-white"
         >
           <svg lucideUsers [size]="20"></svg>
           Otros usuarios
-        </a>
+        </button>
       }
 
       @if (appService.currentRole()) {

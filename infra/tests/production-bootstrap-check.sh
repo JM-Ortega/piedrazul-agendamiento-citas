@@ -144,7 +144,7 @@ plan_output() {
         after_unknown: (if $acts == ["create"] then {id: true} else {} end), before_sensitive: $bs, after_sensitive: $as}};
     {format_version: "1.2", resource_changes: ([
       rc("module.server.hcloud_server.main"; "hcloud_server"; ["create"]; null;
-        {name: "piedrazul-prod", server_type: "cx22", location: "fsn1", image: "ubuntu-24.04", user_data: "CANARY-USERDATA-7f3a"}; false; {user_data: true}),
+        {name: "piedrazul-prod", server_type: "cx22", location: "fsn1", image: "ubuntu-24.04", backups: true, user_data: "CANARY-USERDATA-7f3a"}; false; {user_data: true}),
       rc("module.dns.cloudflare_dns_record.frontend"; "cloudflare_dns_record"; ["create"]; null;
         {name: "piedrazul.org", content: "CANARY-CONTENT-91be", type: "CNAME", proxied: true, ttl: 1}; false; {}),
       rc("module.zone_settings.cloudflare_zone_setting.ssl"; "cloudflare_zone_setting"; ["no-op"]; {value: "strict"}; {value: "strict"}; {}; {})]
@@ -398,9 +398,10 @@ plan_with() { # <JSON del plan>: JSON del plan y conteos coherentes
   hcp_seq "GET ${API}/plans/${PLAN}/json-output" "$1"
   hcp_seq "GET ${API}/plans/${PLAN}" "$(plan_json_for "$1")"
 }
+BACKUPS_WATCH=module.server.hcloud_server.main
 WATCH='pages_project=module.pages.cloudflare_pages_project.main pages_domain=module.pages.cloudflare_pages_domain.main server=module.server.hcloud_server.main'
 plan_cmd() { # [FRESHNESS_CMD] [EXPECTED_STATE]
-  printf '%q ' bash -c "${HCP_DEF}; hcp_env PLAN_WATCH='${WATCH}' FRESHNESS_CMD='${1:-}' EXPECTED_STATE='${2-sv-Old1}' PLAN_REVIEW_FILE='${TMP}/review.md' '${HCP}' plan '${RUN}'"
+  printf '%q ' bash -c "${HCP_DEF}; hcp_env PLAN_WATCH='${WATCH}' PLAN_BACKUPS_WATCH='${BACKUPS_WATCH}' FRESHNESS_CMD='${1:-}' EXPECTED_STATE='${2-sv-Old1}' PLAN_REVIEW_FILE='${TMP}/review.md' '${HCP}' plan '${RUN}'"
 }
 PLAN_CMD="$(plan_cmd)"
 plan_setup "$(run_json planning)" "$(run_json planned)" "$(run_json planned_and_saved)"
@@ -456,6 +457,42 @@ check "confidencialidad: una ruta sensible se reduce a su atributo de primer niv
   bash -c "r='${TMP}/sens-review.md'; grep -q '\`config\` (sensible)' \$r && grep -q '\`env\` (sensible)' \$r && grep -q '\`settings\` (sensible)' \$r && grep -q 'fuerzan el reemplazo: \`secrets\` (sensible)' \$r && grep -q '\`tags\`' \$r && grep -q '\`user_data\` (sensible)' \$r && grep -q '\`conf\` (sensible)' \$r && grep -q '(atributos sensibles)' \$r"
 check "confidencialidad: la estructura no sensible se conserva (ruta anidada y valor clasificado)" \
   bash -c "grep -q '\`labels.env\`' '${TMP}/sens-review.md' && grep -q '\`name\` = \`piedrazul-prod\`' '${TMP}/sens-review.md'"
+# Visibilidad de `backups` en la revisión (atributo clasificado como booleano): la transición
+# confirmada se muestra con sus valores; un valor desconocido, nulo, no booleano o sensible, no
+jq -cn '
+  def rc($addr; $acts; $c): {address: $addr, type: "hcloud_server", change: ({actions: $acts, after_unknown: {}, before_sensitive: {}, after_sensitive: {}} + $c)};
+  {resource_changes: [
+    rc("module.t.hcloud_server.off"; ["update"]; {before: {backups: true}, after: {backups: false}}),
+    rc("module.t.hcloud_server.on"; ["update"]; {before: {backups: false}, after: {backups: true}}),
+    rc("module.t.hcloud_server.unk"; ["update"]; {before: {backups: true}, after: {}, after_unknown: {backups: true}}),
+    rc("module.t.hcloud_server.nul"; ["update"]; {before: {backups: true}, after: {backups: null}}),
+    rc("module.t.hcloud_server.str"; ["update"]; {before: {backups: true}, after: {backups: "false"}}),
+    rc("module.t.hcloud_server.sens"; ["update"]; {before: {backups: true}, after: {backups: false}, before_sensitive: {backups: true}, after_sensitive: {backups: true}}),
+    rc("module.t.hcloud_server.same"; ["update"]; {before: {backups: true, name: "a-1"}, after: {backups: true, name: "b-2"}}),
+    rc("module.t.hcloud_server.new"; ["create"]; {before: null, after: {backups: true}}),
+    rc("module.t.hcloud_server.rep"; ["delete", "create"]; {before: {backups: true}, after: {backups: false}})
+      + {action_reason: "replace_because_cannot_update", replace_paths: [["image"]]}
+  ]}' > "${TMP}/backups-plan.json"
+"${REVIEW}" "${TMP}/backups-plan.json" "${TMP}/backups-review.md" > "${TMP}/backups-review.out" 2> "${TMP}/backups-review.err" || true
+check "revisión: backups true → false confirmado se muestra con ambos valores" grep -qF 'hcloud_server.off` — cambia: `backups`: `true` → `false`' "${TMP}/backups-review.md"
+check "revisión: backups false → true confirmado se muestra con ambos valores" grep -qF 'hcloud_server.on` — cambia: `backups`: `false` → `true`' "${TMP}/backups-review.md"
+check "revisión: un valor posterior desconocido no se presenta como transición" \
+  bash -c "l=\"\$(grep -F 'hcloud_server.unk' '${TMP}/backups-review.md' | head -1)\"; grep -qF 'cambia: \`backups\` (se conoce al aplicar)' <<< \"\$l\" && ! grep -qF '→' <<< \"\$l\""
+check "revisión: un valor nulo no se presenta como transición" \
+  bash -c "l=\"\$(grep -F 'hcloud_server.nul' '${TMP}/backups-review.md' | head -1)\"; grep -qF 'cambia: \`backups\`' <<< \"\$l\" && ! grep -qF '→' <<< \"\$l\" && ! grep -qF 'null' <<< \"\$l\""
+check "revisión: un valor no booleano no se muestra" \
+  bash -c "l=\"\$(grep -F 'hcloud_server.str' '${TMP}/backups-review.md' | head -1)\"; grep -qF 'cambia: \`backups\`' <<< \"\$l\" && ! grep -qF '→' <<< \"\$l\" && ! grep -qF 'false' <<< \"\$l\""
+check "revisión: un backups sensible se reduce a la ruta, sin valores" \
+  bash -c "l=\"\$(grep -F 'hcloud_server.sens' '${TMP}/backups-review.md' | head -1)\"; grep -qF '\`backups\` (sensible)' <<< \"\$l\" && ! grep -qF '→' <<< \"\$l\""
+check "revisión: backups sin cambios no aparece entre los cambios de un update (y los valores clasificados de otros atributos se siguen mostrando)" \
+  bash -c "l=\"\$(grep -F 'hcloud_server.same' '${TMP}/backups-review.md' | head -1)\"; ! grep -qF 'backups' <<< \"\$l\" && grep -qF '\`name\`: \`a-1\` → \`b-2\`' <<< \"\$l\""
+check "revisión: la creación muestra backups = true" grep -qF 'hcloud_server.new` — `backups` = `true`' "${TMP}/backups-review.md"
+check "revisión: un reemplazo que cambia backups lo muestra como cambio, con el motivo" \
+  bash -c "grep -qF 'cambia: \`backups\`: \`true\` → \`false\`' '${TMP}/backups-review.md' && grep -qF 'replace_because_cannot_update' '${TMP}/backups-review.md'"
+check "revisión: el plan con backups produce una revisión sin errores" bash -c "[ -s '${TMP}/backups-review.md' ] && [ ! -s '${TMP}/backups-review.err' ]"
+check "revisión: la clase de backups es la única adición (booleano) de hcloud_server" \
+  bash -c "[ \"\$(jq -c '.hcloud_server.backups' '${ROOT}/.github/scripts/plan-review-classes.json')\" = '{\"type\":\"boolean\"}' ] && [ \"\$(jq -r '.hcloud_server | keys | join(\",\")' '${ROOT}/.github/scripts/plan-review-classes.json')\" = 'backups,image,location,name,server_type' ]"
+
 # Diagnósticos: un error nunca cita valores del plan
 jq -cn '{resource_changes: [{address: {"x": "CANARY-ADDR-OBJ"}, type: "t", change: {actions: ["create"]}}]}' > "${TMP}/bad1.json"
 jq -cn '{resource_changes: [], resource_drift: [{address: "a.b", change: {actions: [{"k": "CANARY-DRIFT-ERR"}]}}]}' > "${TMP}/bad2.json"
@@ -508,6 +545,74 @@ for c in 'replace|["delete","create"]' 'replace|["create","delete"]' 'no-op|["no
   check "plan: servidor con acción ${acts} → watch_server=${want}" \
     bash -c "eval \"\$0\" | grep -qx watch_server=${want}" "${PLAN_CMD}"
 done
+# Evidencia sobre `backups` del servidor (watch_server_backups), del mismo JSON del plan
+plan_setup "$(run_json planned_and_saved)"
+plan_with "$(plan_output create)"
+check "plan: el plan que crea el servidor con backups=true → watch_server_backups=enabled" \
+  bash -c "eval \"\$0\" | grep -qx watch_server_backups=enabled" "${PLAN_CMD}"
+backups_case() { # <descripción> <evidencia esperada> <campos del cambio del servidor como JSON: actions, before, after, after_unknown>
+  plan_setup "$(run_json planned_and_saved)"
+  plan_with "$(plan_output create | jq -c --argjson c "$3" '.resource_changes |= map(if .address == "module.server.hcloud_server.main" then .change += $c else . end)')"
+  check "plan: ${1} → watch_server_backups=$2" \
+    bash -c "eval \"\$0\" | grep -qx watch_server_backups=$2" "${PLAN_CMD}"
+}
+for c in 'true|enabled' 'false|disabled' 'null|unknown' '"true"|unknown' '1|unknown' '[]|unknown'; do
+  v="${c%%|*}" w="${c#*|}"
+  backups_case "create con after.backups=${v}" "${w}" "{\"actions\":[\"create\"],\"before\":null,\"after\":{\"name\":\"x\",\"backups\":${v}},\"after_unknown\":{}}"
+done
+backups_case "create sin el atributo backups" unknown '{"actions":["create"],"before":null,"after":{"name":"x"},"after_unknown":{}}'
+backups_case "create con backups conocido solo al aplicar" unknown '{"actions":["create"],"before":null,"after":{"name":"x"},"after_unknown":{"backups":true}}'
+backups_case "create con backups true pero marcado desconocido" unknown '{"actions":["create"],"before":null,"after":{"backups":true},"after_unknown":{"backups":true}}'
+backups_case "create con todo el objeto desconocido" unknown '{"actions":["create"],"before":null,"after":{"backups":true},"after_unknown":true}'
+backups_case "create con after nulo" unknown '{"actions":["create"],"before":null,"after":null,"after_unknown":{}}'
+for c in 'true|true|enabled' 'false|true|enabled' 'true|false|deactivation' 'false|false|disabled'; do
+  IFS='|' read -r b a w <<< "${c}"
+  backups_case "update ${b} → ${a}" "${w}" "{\"actions\":[\"update\"],\"before\":{\"backups\":${b}},\"after\":{\"backups\":${a}},\"after_unknown\":{}}"
+done
+backups_case "update sin backups anterior" unknown '{"actions":["update"],"before":{},"after":{"backups":true},"after_unknown":{}}'
+backups_case "update con backups anterior nulo" unknown '{"actions":["update"],"before":{"backups":null},"after":{"backups":true},"after_unknown":{}}'
+backups_case "update con backups anterior no booleano" unknown '{"actions":["update"],"before":{"backups":"true"},"after":{"backups":true},"after_unknown":{}}'
+backups_case "update con before nulo" unknown '{"actions":["update"],"before":null,"after":{"backups":true},"after_unknown":{}}'
+backups_case "update sin backups posterior" unknown '{"actions":["update"],"before":{"backups":true},"after":{},"after_unknown":{}}'
+backups_case "update con backups posterior nulo (no es una desactivación confirmada)" unknown '{"actions":["update"],"before":{"backups":true},"after":{"backups":null},"after_unknown":{}}'
+backups_case "update con backups posterior no booleano" unknown '{"actions":["update"],"before":{"backups":true},"after":{"backups":"false"},"after_unknown":{}}'
+backups_case "update con backups posterior conocido solo al aplicar (no es una desactivación confirmada)" unknown '{"actions":["update"],"before":{"backups":true},"after":{},"after_unknown":{"backups":true}}'
+backups_case "update con todo el objeto posterior desconocido" unknown '{"actions":["update"],"before":{"backups":true},"after":{"backups":true},"after_unknown":true}'
+backups_case "update con after nulo" unknown '{"actions":["update"],"before":{"backups":true},"after":null,"after_unknown":{}}'
+for acts in '["delete","create"]' '["create","delete"]'; do
+  backups_case "replace ${acts} con el servidor resultante en true" enabled "{\"actions\":${acts},\"before\":{\"backups\":true},\"after\":{\"backups\":true},\"after_unknown\":{}}"
+  backups_case "replace ${acts} con el servidor resultante en false (aunque el anterior tuviera true)" disabled "{\"actions\":${acts},\"before\":{\"backups\":true},\"after\":{\"backups\":false},\"after_unknown\":{}}"
+  backups_case "replace ${acts} sin dato previo pero resultante en true: no se exige el valor anterior" enabled "{\"actions\":${acts},\"before\":{},\"after\":{\"backups\":true},\"after_unknown\":{}}"
+  backups_case "replace ${acts} con el resultado desconocido" unknown "{\"actions\":${acts},\"before\":{\"backups\":true},\"after\":{},\"after_unknown\":{\"backups\":true}}"
+  backups_case "replace ${acts} sin el atributo resultante" unknown "{\"actions\":${acts},\"before\":{\"backups\":true},\"after\":{},\"after_unknown\":{}}"
+done
+backups_case "no-op: no aplica" na '{"actions":["no-op"],"before":{"backups":true},"after":{"backups":true},"after_unknown":{}}'
+backups_case "delete: no aplica" na '{"actions":["delete"],"before":{"backups":true},"after":null,"after_unknown":{}}'
+for c in none dup; do
+  plan_setup "$(run_json planned_and_saved)"
+  plan_with "$(server_plan "${c}")"
+  check "plan: servidor ${c} (ausente o repetido) → watch_server_backups=unknown" \
+    bash -c "eval \"\$0\" | grep -qx watch_server_backups=unknown" "${PLAN_CMD}"
+done
+plan_setup "$(run_json planned_and_saved)"
+plan_with "$(plan_output create | jq -c '.resource_changes += [{address: "module.server.hcloud_server.main", type: "hcloud_server", change: {actions: ["update"], before: {backups: true}, after: {backups: false}, after_unknown: {}}}]')"
+check "plan: la dirección del servidor repetida con un update oculto → unknown, nunca una evidencia parcial" \
+  bash -c "eval \"\$0\" | grep -qx watch_server_backups=unknown" "${PLAN_CMD}"
+plan_setup "$(run_json planned_and_saved)"
+plan_with "$(plan_output create | jq -c '.resource_changes += [{address: "module.other.hcloud_server.backup_decoy", type: "hcloud_server", change: {actions: ["update"], before: {backups: true}, after: {backups: false}, after_unknown: {}}}]')"
+check "plan: la evidencia solo mira la dirección configurada (otro servidor con backups=false no la altera)" \
+  bash -c "eval \"\$0\" | grep -qx watch_server_backups=enabled" "${PLAN_CMD}"
+plan_setup "$(run_json planned_and_saved)"
+plan_with "$(plan_output create)"
+check "plan: la evidencia publicada es solo una palabra del vocabulario (nunca otros atributos del servidor)" \
+  bash -c "eval \"\$0\" | grep '^watch_server_backups=' | grep -Eqx 'watch_server_backups=(na|enabled|deactivation|disabled|unknown)'" "${PLAN_CMD}"
+# Sin la dirección configurada el paso no inventa una evidencia (production-stage.sh la exige)
+plan_setup "$(run_json planned_and_saved)"
+plan_with "$(plan_output create)"
+SAVED_BW="${BACKUPS_WATCH}"; BACKUPS_WATCH=""; NO_BW_CMD="$(plan_cmd)"; BACKUPS_WATCH="${SAVED_BW}"
+check "plan: sin PLAN_BACKUPS_WATCH no se publica evidencia (la admisión falla cerrado)" \
+  bash -c "out=\$(eval \"\$0\") && grep -qx watch_server=create <<< \"\$out\" && ! grep -q watch_server_backups <<< \"\$out\"" "${NO_BW_CMD}"
+
 plan_setup "$(run_json planned_and_saved)"
 hcp_seq "GET ${API}/plans/${PLAN}/json-output" "$(status 403)"
 fails "plan con cambios: JSON del plan ilegible para el token → falla (sin revisión no hay Apply)" bash -c "${PLAN_CMD}"
@@ -1013,6 +1118,22 @@ check "production: la verificación temprana usa las reglas del converge (keyclo
   bash -c "${SDEF}; step kc_admin_preflight .run | grep -q 'ansible-playbook -i infra/ansible/inventories/prod infra/ansible/playbooks/keycloak-admin-preflight.yml' && [ \"\$(yq -r '.[0].tasks[0].\"ansible.builtin.include_role\".tasks_from' '${ROOT}/infra/ansible/playbooks/keycloak-admin-preflight.yml')\" = keycloak_credentials.yml ] && [ \"\$(yq -r '.[0].hosts + \"/\" + .[0].connection + \"/\" + (.[0].become | tostring)' '${ROOT}/infra/ansible/playbooks/keycloak-admin-preflight.yml')\" = localhost/local/false ] && ! step kc_admin_preflight .run | grep -q 'hcp-state.sh'"
 check "terraform_plan: la dirección vigilada del servidor es la del recurso real (módulo server, sin count ni for_each)" \
   bash -c "${SDEF}; pstep hcp_plan .env.PLAN_WATCH | grep -q 'server=module.server.hcloud_server.main' && grep -q '^module \"server\" {' '${ROOT}/infra/terraform/live/prod/main.tf' && [ \"\$(grep -c '^resource \"hcloud_server\"' '${ROOT}'/infra/terraform/modules/hetzner/server/*.tf | awk -F: '{s+=\$2} END {print s}')\" = 1 ] && grep -q '^resource \"hcloud_server\" \"main\" {' '${ROOT}/infra/terraform/modules/hetzner/server/main.tf' && ! grep -Eq '^\s*(count|for_each)\s*=' '${ROOT}/infra/terraform/modules/hetzner/server/main.tf' && ! sed -n '/^module \"server\"/,/^}/p' '${ROOT}/infra/terraform/live/prod/main.tf' | grep -Eq '^\s*(count|for_each)\s*='"
+check "terraform_plan: la evidencia de respaldos sale del mismo hcp-state.sh plan, para la dirección real del servidor, y viaja como salida" \
+  bash -c "${SDEF}; [ \"\$(pstep hcp_plan .env.PLAN_BACKUPS_WATCH)\" = module.server.hcloud_server.main ] && pstep hcp_plan .env.PLAN_WATCH | grep -q 'server=module.server.hcloud_server.main' && [ \"\$(yq -r '.jobs.terraform_plan.outputs.watch_server_backups' '${WORKFLOW}')\" = '\${{ steps.hcp_plan.outputs.watch_server_backups }}' ]"
+check "terraform_plan: stage_gate recibe la evidencia del paso hcp_plan y la pasa a plan-gate como último argumento" \
+  bash -c "${SDEF}; [ \"\$(pstep stage_gate .env.WATCH_SERVER_BACKUPS)\" = '\${{ steps.hcp_plan.outputs.watch_server_backups }}' ] && pstep stage_gate .run | grep -qF 'plan-gate \"\${PRODUCTION_STAGE}\" \"\${HAS_CHANGES}\" \"\${WATCH_SERVER}\" \"\${PUSH_MODE}\" \"\${WATCH_SERVER_BACKUPS}\"'"
+check "production: ninguna llamada a plan-gate omite la evidencia de respaldos" \
+  bash -c "n=\$(yq -r '.jobs[].steps[].run // \"\"' '${WORKFLOW}' | grep -c 'production-stage.sh plan-gate'); m=\$(yq -r '.jobs[].steps[].run // \"\"' '${WORKFLOW}' | grep 'production-stage.sh plan-gate' | grep -c 'WATCH_SERVER_BACKUPS'); [ \"\$n\" = 3 ] && [ \"\$m\" = 3 ]"
+check "production: el paso de Keycloak recibe la evidencia de respaldos de terraform_plan" \
+  bash -c "${SDEF}; [ \"\$(step kc_admin_preflight .env.WATCH_SERVER_BACKUPS)\" = '\${{ needs.terraform_plan.outputs.watch_server_backups }}' ]"
+check "production: hcp_apply recibe acción y evidencia del mismo plan guardado que confirma, y comprueba los respaldos antes de solicitar el Apply" \
+  bash -c "${SDEF}; [ \"\$(step hcp_apply .env.WATCH_SERVER)\" = '\${{ needs.terraform_plan.outputs.watch_server }}' ] && [ \"\$(step hcp_apply .env.WATCH_SERVER_BACKUPS)\" = '\${{ needs.terraform_plan.outputs.watch_server_backups }}' ] && [ \"\$(step hcp_apply .env.EXPECTED_PLAN_ID)\" = '\${{ needs.terraform_plan.outputs.plan_id }}' ] && r=\"\$(step hcp_apply .run)\" && g=\$(grep -n 'production-stage.sh backups-gate \"\${WATCH_SERVER}\" \"\${WATCH_SERVER_BACKUPS}\"' <<< \"\$r\" | cut -d: -f1) && a=\$(grep -n 'hcp-state.sh apply' <<< \"\$r\" | cut -d: -f1) && [ -n \"\$g\" ] && [ -n \"\$a\" ] && [ \"\$g\" -lt \"\$a\" ]"
+check "production: el único paso que aplica es el que comprueba los respaldos, y solo corre si hay que aplicar" \
+  bash -c "${SDEF}; [ \"\$(yq -r '.jobs[].steps[] | select((.run // \"\") | test(\"hcp-state.sh apply\")) | .id' '${WORKFLOW}' | paste -sd,)\" = hcp_apply ] && [ \"\$(yq -r '.jobs[].steps[] | select((.run // \"\") | test(\"backups-gate\")) | .id' '${WORKFLOW}' | paste -sd,)\" = hcp_apply ] && [ \"\$(step hcp_apply .if)\" = \"env.TF_APPLY_REQUIRED == 'true'\" ] && [ \"\$(step hcp_apply '.\"continue-on-error\" // false')\" = false ]"
+check "terraform: el módulo del servidor declara backups = true en el recurso hcloud_server.main, sin variable, ignore_changes ni backup_window" \
+  bash -c "m='${ROOT}/infra/terraform/modules/hetzner/server'; sed -n '/^resource \"hcloud_server\" \"main\" {/,/^}/p' \$m/main.tf | grep -Eq '^  backups += true\$' && [ \"\$(grep -hEc '^\s*backups\s*=' \$m/main.tf)\" = 1 ] && ! grep -Eq 'variable \"backups' \$m/variables.tf && ! grep -Eq 'ignore_changes.*(backups|backup_window)' \$m/main.tf && ! grep -Eq 'backup_window' \$m/*.tf && ! sed -n '/^module \"server\"/,/^}/p' '${ROOT}/infra/terraform/live/prod/main.tf' | grep -Eq 'backups'"
+check "terraform: el único ignore_changes del servidor sigue siendo user_data y el proveedor no cambió" \
+  bash -c "m='${ROOT}/infra/terraform/modules/hetzner/server/main.tf'; [ \"\$(grep -c 'ignore_changes' \$m)\" = 1 ] && grep -q 'ignore_changes = \[user_data\]' \$m && grep -q 'version     = \"1.60.1\"' '${ROOT}/infra/terraform/live/prod/.terraform.lock.hcl'"
 check "production: workspace en modo apply solo si se aplica" \
   bash -c "${SDEF}; step hcp_workspace .run | grep -qF \"workspace \\\${{ env.TF_APPLY_REQUIRED == 'true' && 'apply' || 'read' }}\""
 check "production: el resultado del Apply (run-state) se exige con Terraform (con o sin cambios), contra el estado del plan" \
@@ -1452,7 +1573,9 @@ pages_case "Pages presente y completo: no exige evidencia del plan" pasa present
 check "production/pages_plan: la falta de evidencia dice que el saved plan se descarta (no hubo Apply)" \
   bash -c "pages_out=\$(cd '${SD}' && env -i PATH='${PATH}' PAGES_PROJECT_STATE=absent WATCH_PAGES_PROJECT=none WATCH_PAGES_DOMAIN=create bash -c \"\$(yq -r '.jobs.production.steps[] | select(.id == \"pages_plan\") | .run' '${WORKFLOW}')\" 2>&1); grep -q 'el saved plan se descarta' <<< \"\$pages_out\""
 
-APPLY_ENV=(HCP_RUN_ID="${RUN}" EXPECTED_STATE=sv-Old1 HCP_STATE_BEFORE_PLAN=sv-Old1)
+# hcp_apply corre el production-stage.sh real; el hcp-state.sh sigue siendo el falso
+cp "${ROOT}/.github/scripts/production-stage.sh" "${SD}/.github/scripts/production-stage.sh"
+APPLY_ENV=(HCP_RUN_ID="${RUN}" EXPECTED_STATE=sv-Old1 HCP_STATE_BEFORE_PLAN=sv-Old1 WATCH_SERVER=update WATCH_SERVER_BACKUPS=enabled)
 step_case "confirmación aceptada → salidas del Apply publicadas" pasa production hcp_apply "${APPLY_ENV[@]}" FAKE_OUT="apply_request=accepted\nrun_status=apply_queued"
 check "production/hcp_apply: llama a hcp-state.sh apply una sola vez con el run de terraform_plan" \
   bash -c "[ \"\$(cat '${SD}/calls')\" = 'apply ${RUN}' ] && grep -qx apply_request=accepted '${SD}/out'"
@@ -1461,6 +1584,29 @@ check "production/hcp_apply: una confirmación ajena queda registrada como out_o
   grep -qx apply_request=out_of_band "${SD}/out"
 step_case "el estado de entrada del plan no es el capturado por terraform_plan → falla sin llamar a HCP" falla production hcp_apply HCP_RUN_ID="${RUN}" EXPECTED_STATE=sv-Old1 HCP_STATE_BEFORE_PLAN=sv-Otro FAKE_OUT=x
 check "production/hcp_apply: con identidad inconsistente no hay solicitud" test ! -s "${SD}/calls"
+# Requisito de respaldos: último control antes de confirmar. Si rechaza, nunca se solicita el Apply
+APPLY_BASE=(HCP_RUN_ID="${RUN}" EXPECTED_STATE=sv-Old1 HCP_STATE_BEFORE_PLAN=sv-Old1)
+applybk_case() { # <descripción> <pasa|falla> <acción> <evidencia>
+  step_case "$1" "$2" production hcp_apply "${APPLY_BASE[@]}" WATCH_SERVER="$3" WATCH_SERVER_BACKUPS="$4" FAKE_OUT="apply_request=accepted\nrun_status=apply_queued"
+}
+applybk_case "update con respaldos habilitados → se solicita el Apply" pasa update enabled
+check "production/hcp_apply: el Apply se solicita una sola vez" bash -c "[ \"\$(cat '${SD}/calls')\" = 'apply ${RUN}' ]"
+applybk_case "create con el servidor resultante habilitado → se solicita el Apply" pasa create enabled
+applybk_case "replace con el servidor resultante habilitado → se solicita el Apply" pasa replace enabled
+applybk_case "no-op del servidor (cambios en otro recurso) → se solicita el Apply" pasa no-op na
+applybk_case "no-op del servidor sin evidencia de respaldos → se solicita el Apply" pasa no-op ""
+applybk_case "no-op del servidor con evidencia inválida → se solicita el Apply (no se evalúa)" pasa no-op garbage
+for c in "update|deactivation" "update|disabled" "update|unknown" "update|" "update|garbage" "update|na" "create|disabled" "create|unknown" "replace|disabled" "replace|unknown" "delete|na" "delete|enabled" "none|enabled" "|enabled"; do
+  a="${c%%|*}" e="${c#*|}"
+  applybk_case "acción '${a:-vacía}' con evidencia '${e:-vacía}' → falla" falla "$a" "$e"
+  check "production/hcp_apply: ese rechazo no solicita el Apply (acción '${a:-vacía}', evidencia '${e:-vacía}')" test ! -s "${SD}/calls"
+done
+applybk_case "update con desactivación confirmada → falla con el motivo" falla update deactivation
+check "production/hcp_apply: la desactivación se explica con la eliminación de las imágenes y el descarte del plan" \
+  bash -c "grep -q 'DESACTIVA los respaldos' '${SD}/log' && grep -q 'elimina de inmediato todas las imágenes' '${SD}/log' && grep -q 'saved plan se descarta' '${SD}/log'"
+step_case "evidencia de respaldos ausente (variable sin definir) → falla" falla production hcp_apply "${APPLY_BASE[@]}" WATCH_SERVER=update FAKE_OUT=x
+step_case "acción del servidor ausente (variable sin definir) → falla" falla production hcp_apply "${APPLY_BASE[@]}" WATCH_SERVER_BACKUPS=enabled FAKE_OUT=x
+check "production/hcp_apply: sin variables de evidencia tampoco se solicita el Apply" test ! -s "${SD}/calls"
 
 # ── 12b. Contraseña inicial de Keycloak antes del Apply (kc_admin_preflight) ──
 # Corre el `run` real del paso en el repositorio, con el ansible-playbook real (reglas de
@@ -1472,7 +1618,7 @@ KC_VALID="CANARY-pw-$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 EXAMPLE_PW="$(grep -E '^[A-Z_]*(SECRET|PASSWORD|KEY)=.' "${ROOT}/.env.example" | head -1 | cut -d= -f2-)"
 kc_run() { # <acción del servidor> <RUN_HOST_CONFIG> [contraseña: omitida si no se pasa]
   local args=(PATH="${PATH}" HOME="${HOME}" ANSIBLE_CONFIG="${ROOT}/infra/ansible/ansible.cfg" ANSIBLE_LOCAL_TEMP="${TMP}/ansible-tmp"
-    PRODUCTION_STAGE="${KC_STAGE:-provision}" PUSH_MODE="${KC_PUSH-deferred}" PUSH_DEPLOY_NOW="${KC_PUSH_NOW-}" WATCH_SERVER="$1" RUN_HOST_CONFIG="$2"
+    PRODUCTION_STAGE="${KC_STAGE:-provision}" PUSH_MODE="${KC_PUSH-deferred}" PUSH_DEPLOY_NOW="${KC_PUSH_NOW-}" WATCH_SERVER="$1" RUN_HOST_CONFIG="$2" WATCH_SERVER_BACKUPS="${KC_BACKUPS-enabled}"
     KC_BACKEND_CLIENT_SECRET="${KC_BACKEND}" KC_AUTOMATION_CLIENT_SECRET="${KC_AUTO}")
   [ "$#" -lt 3 ] || args+=(KC_PLATFORM_ADMIN_INITIAL_PASSWORD="$3")
   (cd "${ROOT}" && env -i "${args[@]}" bash -c "${KC_BODY}") < /dev/null > "${TMP}/kc.log" 2>&1
@@ -1515,6 +1661,16 @@ if command -v ansible-playbook > /dev/null; then
   kc_case "servidor actualizado en sitio y contraseña ausente → no se exige" pasa update true
   kc_case "servidor destruido sin crear otro → falla antes del Apply, sin contraseña que evaluar" falla delete true
   check "production/kc_admin_preflight: la destrucción se nombra como retiro" grep -q 'retiro es una decisión operativa' "${TMP}/kc.log"
+  # El paso de Keycloak repite plan-gate solo si crea o reemplaza: el requisito de respaldos
+  # también se evalúa ahí; los update y no-op los cubre hcp_apply
+  for e in disabled unknown garbage ""; do
+    KC_BACKUPS="$e" kc_case "servidor creado con evidencia de respaldos '${e:-vacía}' → falla aunque la contraseña sea válida" falla create true "${KC_VALID}"
+    KC_BACKUPS="$e" kc_case "servidor reemplazado con evidencia de respaldos '${e:-vacía}' → falla aunque la contraseña sea válida" falla replace true "${KC_VALID}"
+  done
+  KC_BACKUPS=disabled kc_case "servidor creado con respaldos deshabilitados: el motivo es el requisito de respaldos" falla create true "${KC_VALID}"
+  check "production/kc_admin_preflight: el rechazo por respaldos nombra el requisito y descarta el plan" bash -c "grep -q 'respaldos automáticos' '${TMP}/kc.log' && grep -q 'saved plan se descarta' '${TMP}/kc.log'"
+  KC_BACKUPS= kc_case "servidor actualizado en sitio: el paso de Keycloak conserva su salida anticipada (los respaldos los exige hcp_apply)" pasa update true
+  KC_BACKUPS= kc_case "servidor sin cambios: el paso de Keycloak conserva su salida anticipada" pasa no-op true
   KC_STAGE=ordinary kc_case "servidor destruido en un run ordinario → falla antes del Apply" falla delete true "${KC_VALID}"
   kc_case "cambio de infraestructura sin el servidor y sin configuración del servidor (solo Terraform) → no se exige" pasa no-op false
   kc_case "servidor creado pero el run no configura el servidor (run_host_config=false) → falla aunque la contraseña sea válida" falla create false "${KC_VALID}"

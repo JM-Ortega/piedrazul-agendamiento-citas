@@ -24,22 +24,8 @@ public class PatientGlobalExceptionHandler extends BaseExceptionHandler {
             MethodArgumentNotValidException ex,
             HttpServletRequest request
     ) {
-        String detail = ex.getBindingResult()
-                .getFieldErrors()
-                .stream()
-                .map(error -> error.getField() + ": " + error.getDefaultMessage())
-                .findFirst()
-                .orElse("Error de validación");
-
-        log.warn("Error de validacion en patients: {}", detail);
-        return buildProblem(
-                HttpStatus.BAD_REQUEST,
-                "Error de validación",
-                detail,
-                "patients",
-                "VALIDATION_ERROR",
-                request
-        );
+        log.warn("Error de validación en patients");
+        return buildValidationProblem(ex, request, "patients");
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

@@ -1,0 +1,32 @@
+<button
+  type="button"
+  [appTooltip]="hint()"
+  [appTooltipOnClick]="true"
+  [appTooltipPosition]="layout() === 'tile' ? 'top' : 'right'"
+  [attr.aria-describedby]="hintId"
+  class="w-full flex cursor-help transition hover:-translate-y-px hover:shadow-md hover:bg-[#d9e9f8]/60 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#215c98] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+  [class]="
+    layout() === 'tile'
+      ? 'flex-col-reverse items-center rounded-lg bg-[#d9e9f8]/40 px-1 py-1.5'
+      : 'items-center justify-between gap-2 rounded-md px-1 py-0.5'
+  "
+>
+  <span
+    class="flex items-center gap-1.5 text-gray-700"
+    [class]="layout() === 'tile' ? 'text-xs' : 'text-sm'"
+  >
+    <span
+      class="size-2 rounded-full shrink-0"
+      [class]="dotClass()"
+      aria-hidden="true"
+    ></span>
+    {{ label() }}
+  </span>
+  <app-animated-counter
+    class="font-bold text-[#163c63]"
+    [class]="layout() === 'tile' ? 'text-lg leading-tight' : 'text-base'"
+    [value]="value()"
+    [animateOnInit]="animateOnInit()"
+  />
+</button>
+<span [id]="hintId" class="hidden">{{ hint() }}</span>

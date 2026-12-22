@@ -137,6 +137,10 @@ public class NotificationDispatchStoreAdapter implements NotificationDispatchSto
             attemptRepository.save(attemptMapper.toEntity(write.resolvedAttempt()));
         }
 
+        if (write.recipientEmail() != null) {
+            notification.useRecipientEmail(write.recipientEmail());
+        }
+
         write.finish().applyTo(notification, schedule, write.retryAt(), write.now());
         saveNotification(notification);
         saveSchedule(schedule);

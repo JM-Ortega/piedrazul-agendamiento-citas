@@ -49,15 +49,13 @@ public class RegisterUnscheduledAttentionUseCaseImpl implements RegisterUnschedu
 
         Appointment saved = appointmentRepository.save(appointment);
 
-        if(medicalCheckup != null && !medicalCheckup.isBlank()) {
-            String doctorName = doctorConfigConsultPort.getDoctorName(idDoctor);
-            clinicalHistoryPort.registerClinicalHistory(
-                    saved.getIdAppointment(),
-                    saved.getIdPatient(),
-                    doctorName,
-                    medicalCheckup,
-                    LocalDate.now());
-        }
+        String doctorName = doctorConfigConsultPort.getDoctorName(idDoctor);
+        clinicalHistoryPort.registerClinicalHistory(
+                saved.getIdAppointment(),
+                saved.getIdPatient(),
+                doctorName,
+                medicalCheckup,
+                LocalDate.now());
 
         return saved.getIdAppointment();
     }

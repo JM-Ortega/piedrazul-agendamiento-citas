@@ -1204,7 +1204,9 @@ jobs:
   # Etapa: si el plan no corresponde a la etapa (stage_gate), el job falla antes de pedir la
   # segunda aprobación y el saved plan se descarta. Run I exige un plan sin cambios; un push o
   # dispatch ordinario no puede crear, reemplazar ni destruir el servidor; Run P solo crea o
-  # reemplaza con los push retenidos.
+  # reemplaza con los push retenidos. Además, el servidor resultante debe conservar los
+  # respaldos automáticos de Hetzner: un plan que los desactiva (backups true → false), los deja
+  # deshabilitados o no permite verificarlos se rechaza igual (evidencia: watch_server_backups).
   #
   # Salidas: identidad exacta del plan (run, plan, configuración, state version de entrada,
   # mensaje del run) y has_changes (true|false; cualquier otro valor deja production sin
@@ -1245,6 +1247,7 @@ jobs:
       watch_pages_project: ${{ steps.hcp_plan.outputs.watch_pages_project }}
       watch_pages_domain: ${{ steps.hcp_plan.outputs.watch_pages_domain }}
       watch_server: ${{ steps.hcp_plan.outputs.watch_server }}
+      watch_server_backups: ${{ steps.hcp_plan.outputs.watch_server_backups }}
     env:
       TF_CLOUD_ORGANIZATION: Piedrazul
       TF_WORKSPACE: piedrazul-hetzner
@@ -1361,6 +1364,8 @@ jobs:
             pages_project=module.pages.cloudflare_pages_project.main
             pages_domain=module.pages.cloudflare_pages_domain.main
             server=module.server.hcloud_server.main
+          # Evidencia sobre `backups` del servidor, tomada del mismo JSON del plan guardado
+          PLAN_BACKUPS_WATCH: module.server.hcloud_server.main
         run: |
           set -euo pipefail
           export PLAN_REVIEW_FILE="${RUNNER_TEMP}/plan-review.md"
@@ -1425,8 +1430,9 @@ jobs:
         env:
           HAS_CHANGES: ${{ steps.hcp_plan.outputs.has_changes }}
           WATCH_SERVER: ${{ steps.hcp_plan.outputs.watch_server }}
+          WATCH_SERVER_BACKUPS: ${{ steps.hcp_plan.outputs.watch_server_backups }}
           PUSH_MODE: ${{ needs.classify.outputs.push_mode }}
-        run: .github/scripts/production-stage.sh plan-gate "${PRODUCTION_STAGE}" "${HAS_CHANGES}" "${WATCH_SERVER}" "${PUSH_MODE}"
+        run: .github/scripts/production-stage.sh plan-gate "${PRODUCTION_STAGE}" "${HAS_CHANGES}" "${WATCH_SERVER}" "${PUSH_MODE}" "${WATCH_SERVER_BACKUPS}"
 
       # Si este job falla o se cancela después de intentar crear el run, el run propio se
       # descarta (o se cancela si sigue planificando); uno confirmado no se toca. Si la
@@ -1882,6 +1888,7 @@ jobs:
           # La intención: en Run P, RUN_HOST_CONFIG de este job es false
           RUN_HOST_CONFIG: ${{ needs.classify.outputs.run_host_config }}
           WATCH_SERVER: ${{ needs.terraform_plan.outputs.watch_server }}
+          WATCH_SERVER_BACKUPS: ${{ needs.terraform_plan.outputs.watch_server_backups }}
           PUSH_MODE: ${{ needs.classify.outputs.push_mode }}
           PUSH_DEPLOY_NOW: ${{ vars.PRODUCTION_PUSH_DEPLOY }}
           KC_BACKEND_CLIENT_SECRET: ${{ secrets.KC_BACKEND_CLIENT_SECRET }}
@@ -1896,8 +1903,8 @@ jobs:
               ;;
             create | replace | delete)
               PUSH_MODE_NOW=$(.github/scripts/production-stage.sh push-mode "${PUSH_DEPLOY_NOW:-}" 2> /dev/null) || PUSH_MODE_NOW=invalid
-              .github/scripts/production-stage.sh plan-gate "${PRODUCTION_STAGE:-}" true "${WATCH_SERVER}" "${PUSH_MODE:-}"
-              .github/scripts/production-stage.sh plan-gate "${PRODUCTION_STAGE:-}" true "${WATCH_SERVER}" "${PUSH_MODE_NOW}"
+              .github/scripts/production-stage.sh plan-gate "${PRODUCTION_STAGE:-}" true "${WATCH_SERVER}" "${PUSH_MODE:-}" "${WATCH_SERVER_BACKUPS:-}"
+              .github/scripts/production-stage.sh plan-gate "${PRODUCTION_STAGE:-}" true "${WATCH_SERVER}" "${PUSH_MODE_NOW}" "${WATCH_SERVER_BACKUPS:-}"
               ;;
             *)
               echo "::error title=Keycloak::Acción del plan revisado sobre el servidor no interpretable (${WATCH_SERVER:-sin dato}; none = la dirección no está en el plan, ambiguous = repetida, unknown = JSON ilegible): no se puede decidir si el Apply crea un Keycloak nuevo; no se aplica: el saved plan se descarta"
@@ -1937,6 +1944,9 @@ jobs:
           EXPECTED_CONFIGURATION_VERSION: ${{ needs.terraform_plan.outputs.configuration_version_id }}
           EXPECTED_STATE: ${{ needs.terraform_plan.outputs.plan_state_version }}
           PLAN_MAX_AGE_SECONDS: "3600"
+          # Evidencia del mismo saved plan que se confirma (terraform_plan, hcp_plan)
+          WATCH_SERVER: ${{ needs.terraform_plan.outputs.watch_server }}
+          WATCH_SERVER_BACKUPS: ${{ needs.terraform_plan.outputs.watch_server_backups }}
           APPLY_COMMENT: "Aprobado en GitHub: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }} (commit ${{ github.sha }})"
         run: |
           set -euo pipefail
@@ -1948,6 +1958,11 @@ jobs:
             echo "::error title=Terraform::El plan revisado está ligado a ${EXPECTED_STATE}, no al estado capturado por terraform_plan (${HCP_STATE_BEFORE_PLAN})"
             exit 1
           fi
+          # Último control antes de confirmar: este es el único paso que aplica, así que el
+          # requisito de respaldos del servidor cubre toda ruta de Apply (también la
+          # actualización en sitio, que el paso de Keycloak no revisa). Si falla, no se
+          # solicita el Apply y hcp_cleanup descarta el saved plan.
+          .github/scripts/production-stage.sh backups-gate "${WATCH_SERVER}" "${WATCH_SERVER_BACKUPS}"
           rc=0
           .github/scripts/hcp-state.sh apply "${HCP_RUN_ID}" > "${RUNNER_TEMP}/hcp-apply.env" || rc=$?
           cat "${RUNNER_TEMP}/hcp-apply.env" >> "$GITHUB_OUTPUT"

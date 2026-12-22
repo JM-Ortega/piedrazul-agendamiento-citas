@@ -687,7 +687,8 @@ class NotificationDispatcherServiceTest {
                     new ProviderRegistry(List.of(email)), new TemplateRenderer(new InMemoryNotificationTemplateProvider()),
                     new co.edu.unicauca.piedrazul.backend.notifications.domain.policy.RetryPolicy(),
                     new co.edu.unicauca.piedrazul.backend.notifications.domain.policy.ChannelFallbackPolicy(),
-                    new RecipientEmailPolicy(VALIDATOR), appointmentId -> true, false, clock);
+                    new RecipientEmailPolicy(VALIDATOR), appointmentId -> true,
+                    appointmentId -> java.util.Optional.of("sintetico@example.test"), false, clock);
 
             assertThatCode(() -> dispatcher.dispatch(new ClaimedSchedule(UUID.randomUUID(), 0)))
                     .doesNotThrowAnyException();

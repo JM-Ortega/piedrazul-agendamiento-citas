@@ -1,6 +1,7 @@
 package co.edu.unicauca.piedrazul.backend.notifications.infrastructure.config;
 
 import co.edu.unicauca.piedrazul.backend.appointment.eligibility.AppointmentEligibility;
+import co.edu.unicauca.piedrazul.backend.appointment.eligibility.AppointmentPatientContact;
 import co.edu.unicauca.piedrazul.backend.notifications.NotificationModuleApi;
 import co.edu.unicauca.piedrazul.backend.notifications.application.*;
 import co.edu.unicauca.piedrazul.backend.notifications.application.template.TemplateRenderer;
@@ -101,6 +102,7 @@ public class NotificationConfig {
             ChannelFallbackPolicy fallbackPolicy,
             Validator validator,
             AppointmentEligibility appointmentEligibility,
+            AppointmentPatientContact patientContact,
             @Value("${notifications.console.show-sensitive-content:false}") boolean showSensitiveContent,
             @Qualifier("notificationClock") Clock clock
     ) {
@@ -112,6 +114,7 @@ public class NotificationConfig {
                 fallbackPolicy,
                 new RecipientEmailPolicy(validator),
                 appointmentEligibility,
+                patientContact,
                 showSensitiveContent,
                 clock
         );

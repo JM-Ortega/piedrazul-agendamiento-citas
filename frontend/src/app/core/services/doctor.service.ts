@@ -2,10 +2,12 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { map, Observable, of, Subscription, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { TrackedRequestOptions } from '../save/saveAttempt';
 import { PatientSuggestion } from '../../features/appointment/models/dtos/patientSuggestion.dto';
 import { withPagination } from '../../shared/helpers/httpPagination';
 import { PaginatedState } from '../../shared/helpers/paginatedState';
 import { AppointmentsPatient } from '../../shared/models/dtos/appointments.dto';
+import { DoctorDailySummary } from '../../shared/models/dtos/doctorDailySummary.dto';
 import { MedicalRecord } from '../../shared/models/dtos/medicalRecord.dto';
 import { PageResponse } from '../../shared/models/dtos/pageResponse.dto';
 import { PatientUpdatePayload } from '../../shared/models/dtos/PatientUpdatePayload';
@@ -26,6 +28,11 @@ export class DoctorService {
   readonly isLoadingRecords = signal(false);
   /** Petición en curso del historial clínico (se cancela si llega otra). */
   private medicalRecordsRequest: Subscription | null = null;
+  /**
+   * Último resumen diario recibido. Permite que el panel muestre las cifras
+   * anteriores mientras se consultan las nuevas al volver a él.
+   */
+  readonly dailySummary = signal<DoctorDailySummary | null>(null);
   private meCache: Doctor | null = null;
   private meCacheTimestamp = 0;
   private readonly ME_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutos
@@ -113,6 +120,25 @@ export class DoctorService {
       { params }
     );
   }
+
+  /**
+   * Obtiene cuántas citas del doctor autenticado (resuelto vía JWT en backend)
+   * están atendidas, por atender y en total en una fecha, y lo conserva en
+   * `dailySummary`.
+   *
+   * @param date - Fecha (ISO `yyyy-MM-dd`) a consultar.
+   * @returns Observable con el resumen del día.
+   */
+  getDoctorDailySummary(date: string): Observable<DoctorDailySummary> {
+    const params = new HttpParams().set('date', date);
+    return this.http
+      .get<DoctorDailySummary>(
+        `${this.apiUrl}/appointments/doctor-daily-summary`,
+        { params }
+      )
+      .pipe(tap((summary) => this.dailySummary.set(summary)));
+  }
+
   // Después
   /**
    * Obtiene una página de citas de un médico específico, opcionalmente
@@ -187,11 +213,13 @@ export class DoctorService {
    */
   updateAppointmentAsAttended(
     appointmentId: string,
-    description: string | null
+    description: string | null,
+    options?: TrackedRequestOptions
   ): Observable<void> {
     return this.http.put<void>(
       `${this.apiUrl}/appointments/${appointmentId}/mark-as-attended`,
-      { description }
+      { description },
+      options
     );
   }
 
@@ -253,11 +281,13 @@ export class DoctorService {
    */
   updateCheckup(
     idCheckUp: string,
-    description: string | null
+    description: string | null,
+    options?: TrackedRequestOptions
   ): Observable<MedicalRecord> {
     return this.http.post<MedicalRecord>(
       `${this.apiUrl}/medical-check-up/updateCheckup/${idCheckUp}`,
-      { description }
+      { description },
+      options
     );
   }
   /**
@@ -318,11 +348,13 @@ export class DoctorService {
    * @returns {Observable<void>} Un Observable que se completa cuando la solicitud de registro es exitosa.
    */
   registerUnscheduledAttention(
-    request: UnscheduledAttention
+    request: UnscheduledAttention,
+    options?: TrackedRequestOptions
   ): Observable<void> {
     return this.http.post<void>(
       `${this.apiUrl}/appointments/unscheduled`,
-      request
+      request,
+      options
     );
   }
 
@@ -386,10 +418,11 @@ export class DoctorService {
   }
   /**
    * Limpia todo el estado en memoria del doctor
-   * (perfil, historial clínico, paginación).
+   * (perfil, resumen diario, historial clínico, paginación).
    */
   clearAllData(): void {
     this.clearMeCache();
+    this.dailySummary.set(null);
     this.resetMedicalRecords();
   }
 }

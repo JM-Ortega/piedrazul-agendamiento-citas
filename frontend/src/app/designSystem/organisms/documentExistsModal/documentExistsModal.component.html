@@ -1,0 +1,16 @@
+<app-confirm-modal
+  [visible]="visible()"
+  title="Este documento ya existe"
+  [message]="
+    'El paciente con el documento ' +
+    documentNumber() +
+    ' ya existe en el sistema. Será redirigido al paso de búsqueda para mostrar su información.'
+  "
+  confirmLabel="Aceptar"
+  cancelLabel="Cancelar"
+  confirmVariant="primary"
+  (dismissed)="dismissed.emit()"
+  (confirmed)="confirmed.emit()"
+>
+  <svg icon lucideAlertCircle [size]="32" class="text-amber-500"></svg>
+</app-confirm-modal>

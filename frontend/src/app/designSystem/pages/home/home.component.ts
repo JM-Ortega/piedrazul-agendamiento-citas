@@ -79,6 +79,10 @@ export class HomeComponent implements OnInit {
         this.router.navigate(['/paciente'], { replaceUrl: true });
         break;
 
+      case realmRoles.includes('AUDITOR'):
+        this.router.navigate(['/auditor/auditoria'], { replaceUrl: true });
+        break;
+
       default:
         break;
     }

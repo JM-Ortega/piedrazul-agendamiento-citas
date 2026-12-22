@@ -23,7 +23,7 @@ public final class ReportRowMapper {
             case NOMBRE_PACIENTE     -> row.patientFullName();
             case DOCUMENTO_IDENTIDAD -> row.document();
             case TELEFONO_PACIENTE   -> row.phoneNumber();
-            case NOMBRE_MEDICO       -> report.doctorFullName();
+            case NOMBRE_MEDICO       -> report.doctorName();
             case ESPECIALIDAD        -> row.specialty();
             case ESTADO_CITA         -> row.state();
         }).map(Object.class::cast).toList();

@@ -62,6 +62,9 @@
 #     PLAN_WATCH (opcional): "<nombre>=<dirección> …"; por cada uno informa la acción
 #     OBSERVADA en el JSON del plan, watch_<nombre>=create|delete|replace|update|no-op|none,
 #     o unknown (JSON ilegible) o ambiguous (la dirección aparece más de una vez).
+#     PLAN_BACKUPS_WATCH (opcional): dirección del servidor; informa watch_server_backups=
+#     na|enabled|deactivation|disabled|unknown, la evidencia sobre su atributo `backups` en el
+#     mismo JSON del plan (ver backups_evidence). production-stage.sh la evalúa.
 #     Estado (ver bind_state): si HCP informa input-state-version, debe ser EXPECTED_STATE
 #     (otra cosa es una contradicción y falla); la relación es opcional (HCP la omitió en un
 #     saved plan real), y en todos los casos el estado actual, leído después del plan, debe
@@ -503,6 +506,47 @@ watch_actions() {
   done
 }
 
+# backups_evidence <plan JSON|vacío>: watch_server_backups=<evidencia> sobre la dirección de
+# PLAN_BACKUPS_WATCH (opcional). Solo informa lo que el MISMO plan guardado dejaría en el
+# atributo `backups` del servidor; nunca el valor de otros atributos. Evidencia:
+#   na            el plan no crea, actualiza ni reemplaza el servidor (no-op, delete, …)
+#   enabled       el servidor resultante tiene backups=true conocido (en un update, también el
+#                 valor anterior es un booleano conocido)
+#   deactivation  update con backups true → false conocido
+#   disabled      el servidor resultante tiene backups=false conocido sin pasar de true (update
+#                 false → false; create o replace con false)
+#   unknown       cualquier otra cosa: sin JSON, dirección ausente o repetida, atributo ausente,
+#                 null, desconocido hasta aplicar o no booleano
+# Una acción de reemplazo se reconoce igual que en watch_actions (delete+create en cualquier
+# orden): el servidor resultante es el de `after`.
+backups_evidence() {
+  local json="$1" addr="${PLAN_BACKUPS_WATCH:-}"
+  [ -n "${addr}" ] || return 0
+  if [ -z "${json}" ]; then
+    echo "watch_server_backups=unknown"
+    return 0
+  fi
+  echo "watch_server_backups=$(jq -r --arg a "${addr}" '
+    def known($c; $side):
+      ($c.after_unknown == true) as $whole
+      | if $side == "after" and ($whole or ((($c.after_unknown | type) == "object") and ($c.after_unknown.backups == true))) then null
+        else (try $c[$side].backups catch null) end;
+    [.resource_changes[] | select(.address == $a)] as $m
+    | if ($m | length) != 1 then "unknown"
+      else $m[0].change as $c
+        | ($c.actions) as $x
+        | if $x == ["create"] or ($x | (index("create") and index("delete"))) then
+            (known($c; "after") | if . == true then "enabled" elif . == false then "disabled" else "unknown" end)
+          elif $x == ["update"] then
+            (known($c; "before")) as $b | (known($c; "after")) as $f
+            | if ($b | type) != "boolean" or ($f | type) != "boolean" then "unknown"
+              elif $f then "enabled"
+              elif $b then "deactivation"
+              else "disabled" end
+          else "na" end
+      end' "${json}")"
+}
+
 cmd_plan() {
   local run_id="$1" run status plan_id body code has json review counts binding cv
   [[ "${run_id}" =~ ^run-[A-Za-z0-9]+$ ]] || fail "run_id inválido: '${run_id}'"
@@ -607,6 +651,7 @@ cmd_plan() {
   jq -r '.data.attributes | "additions=\(.["resource-additions"] // 0)\nchanges=\(.["resource-changes"] // 0)\ndestructions=\(.["resource-destructions"] // 0)\nimports=\(.["resource-imports"] // 0)"' "${body}"
   [ -z "${counts}" ] || echo "${counts}"
   if [ -s "${json}" ]; then watch_actions "${json}"; else watch_actions ""; fi
+  if [ -s "${json}" ]; then backups_evidence "${json}"; else backups_evidence ""; fi
   echo "run_link=$(run_link "${run_id}")"
 }
 

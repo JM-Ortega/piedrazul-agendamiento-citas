@@ -567,6 +567,52 @@ class AppointmentRepositoryQueryIT extends PostgresIntegrationSupport {
     }
 
     /**
+     * Conteo diario de un doctor agrupado por estado: valida el JPQL (filtro por doctor y fecha,
+     * group by estado) y el mapeo de la proyección con el enum. Fecha lejana para no chocar con otras IT.
+     */
+    @Nested
+    class DoctorDailyStateCountsTests {
+
+        private static final LocalDate DAY = LocalDate.of(2040, 4, 16);
+
+        private UUID doctor;
+        private UUID otherDoctor;
+
+        @BeforeEach
+        void seed() {
+            doctor = newDoctor();
+            otherDoctor = newDoctor();
+            seedAppointment(doctor, DAY, 8, AppointmentState.AGENDADA);
+            seedAppointment(doctor, DAY, 9, AppointmentState.AGENDADA);
+            seedAppointment(doctor, DAY, 10, AppointmentState.ATENDIDA);
+            seedAppointment(doctor, DAY, 11, AppointmentState.CANCELADA);
+            seedAppointment(doctor, DAY, 12, AppointmentState.NO_ASISTIO);
+            // otro doctor y otra fecha: no deben contarse
+            seedAppointment(otherDoctor, DAY, 8, AppointmentState.ATENDIDA);
+            seedAppointment(doctor, DAY.plusDays(1), 8, AppointmentState.AGENDADA);
+        }
+
+        private void seedAppointment(UUID idDoctor, LocalDate date, int hour, AppointmentState state) {
+            save(idDoctor, newPatient(), date, LocalTime.of(hour, 0), state, SpecialtyCode.FISIOTERAPIA);
+        }
+
+        @Test
+        void shouldCountTheDoctorAppointmentsOfTheDateByState() {
+            assertThat(appointmentRepository.countByDoctorAndDateGroupedByState(doctor, DAY))
+                    .containsExactlyInAnyOrderEntriesOf(Map.of(
+                            AppointmentState.AGENDADA, 2L,
+                            AppointmentState.ATENDIDA, 1L,
+                            AppointmentState.CANCELADA, 1L,
+                            AppointmentState.NO_ASISTIO, 1L));
+        }
+
+        @Test
+        void shouldReturnAnEmptyMapForADateWithoutAppointments() {
+            assertThat(appointmentRepository.countByDoctorAndDateGroupedByState(doctor, DAY.plusDays(2))).isEmpty();
+        }
+    }
+
+    /**
      * Paginación estable con empates: citas con el mismo date/startTime (y a veces el mismo estado)
      * deben aparecer exactamente una vez al recorrer todas las páginas. Sin un último criterio único,
      * Postgres puede ordenar los empates distinto en cada LIMIT/OFFSET (top-N heapsort).

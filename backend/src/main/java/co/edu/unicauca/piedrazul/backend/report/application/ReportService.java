@@ -10,6 +10,7 @@ import co.edu.unicauca.piedrazul.backend.report.dtos.*;
 import co.edu.unicauca.piedrazul.backend.report.dtos.output.AvailabilityResponseDto;
 import co.edu.unicauca.piedrazul.backend.report.exception.NoAppointmentsTodayException;
 import co.edu.unicauca.piedrazul.backend.report.integration.AppointmentDataClient;
+import co.edu.unicauca.piedrazul.backend.report.integration.DoctorDataClient;
 import co.edu.unicauca.piedrazul.backend.report.integration.PatientDataClient;
 import org.springframework.stereotype.Service;
 
@@ -17,6 +18,10 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -24,17 +29,20 @@ public class ReportService {
 
     private final AppointmentDataClient appointmentDataClient;
     private final PatientDataClient patientDataClient;
+    private final DoctorDataClient doctorDataClient;
     public final CsvExporter csvExporter;
     public final ExcelExporter excelExporter;
     public final PdfExporter pdfExporter;
 
     public ReportService(AppointmentDataClient appointmentDataClient,
                          PatientDataClient patientDataClient,
+                         DoctorDataClient doctorDataClient,
                          CsvExporter csvExporter,
                          ExcelExporter excelExporter,
                          PdfExporter pdfExporter) {
         this.appointmentDataClient = appointmentDataClient;
         this.patientDataClient = patientDataClient;
+        this.doctorDataClient = doctorDataClient;
         this.csvExporter = csvExporter;
         this.excelExporter = excelExporter;
         this.pdfExporter = pdfExporter;
@@ -57,7 +65,10 @@ public class ReportService {
             throw new NoAppointmentsTodayException(today);
         }
 
-        String doctorName = appointments.get(0).doctorName();
+        // En los reportes solo se muestra el nombre de pila del doctor
+        String doctorName = displayDoctorName(
+                doctorDataClient.getDoctorFirstNames(Set.of(request.idDoctor())).get(request.idDoctor()),
+                appointments.get(0).doctorName());
 
         List<AppointmentReportRow> rows = appointments.stream()
                 .map(a -> {
@@ -100,20 +111,22 @@ public class ReportService {
         // Consultar si hay horarios disponibles para incluir advertencia en el reporte
         boolean hasAvailableSlots = appointmentDataClient.hasAvailableSlots(date);
 
-        List<DoctorDailyScheduleDto> schedules = appointments.stream()
+        // Se agrupa por id: dos doctores pueden compartir nombre de pila
+        Map<UUID, List<SchedulerAppointmentSummary>> byDoctor = appointments.stream()
                 .collect(Collectors.groupingBy(
-                        SchedulerAppointmentSummary::doctorName,
+                        SchedulerAppointmentSummary::idDoctor,
                         LinkedHashMap::new,
-                        Collectors.collectingAndThen(
-                                Collectors.toList(),
-                                list -> list.stream()
-                                        .sorted(Comparator.comparing(SchedulerAppointmentSummary::startTime))
-                                        .map(SchedulerAppointmentSummary::patientName)
-                                        .toList()
-                        )
-                ))
-                .entrySet().stream()
-                .map(e -> new DoctorDailyScheduleDto(e.getKey(), e.getValue()))
+                        Collectors.toList()));
+
+        Map<UUID, String> firstNames = doctorDataClient.getDoctorFirstNames(byDoctor.keySet());
+
+        List<DoctorDailyScheduleDto> schedules = byDoctor.entrySet().stream()
+                .map(e -> new DoctorDailyScheduleDto(
+                        displayDoctorName(firstNames.get(e.getKey()), e.getValue().get(0).doctorName()),
+                        e.getValue().stream()
+                                .sorted(Comparator.comparing(SchedulerAppointmentSummary::startTime))
+                                .map(SchedulerAppointmentSummary::patientName)
+                                .toList()))
                 .toList();
 
 
@@ -122,5 +135,12 @@ public class ReportService {
             case EXCEL -> excelExporter.exportScheduler(schedules, date, hasAvailableSlots);
             case PDF   -> pdfExporter.exportScheduler(schedules, date, hasAvailableSlots);
         };
+    }
+
+    // Nombre de pila si se pudo resolver; si no, el nombre completo de la cita (nunca "null")
+    static String displayDoctorName(String firstName, String fallbackFullName) {
+        return firstName != null && !firstName.isBlank()
+                ? firstName.trim()
+                : Objects.requireNonNullElse(fallbackFullName, "");
     }
 }

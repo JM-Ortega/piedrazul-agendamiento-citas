@@ -231,7 +231,7 @@ export class DoctorTimeOffDrawerComponent implements OnInit, OnDestroy {
         parseLocalDateString(t.endDate) >= start
     );
     return hit
-      ? `Se cruza con el descanso del ${formatDateRangeEs(hit.startDate, hit.endDate)}.`
+      ? `Se cruza con el receso del ${formatDateRangeEs(hit.startDate, hit.endDate)}.`
       : '';
   });
 
@@ -344,7 +344,7 @@ export class DoctorTimeOffDrawerComponent implements OnInit, OnDestroy {
       .subscribe({
         next: () => {
           this.resetForm();
-          this.notify.emit('Descanso programado correctamente.');
+          this.notify.emit('Receso programado correctamente.');
           this.loadTimeOffs(true);
         },
         error: (err: AppError) => this.serverError.set(err.message),
@@ -379,8 +379,8 @@ export class DoctorTimeOffDrawerComponent implements OnInit, OnDestroy {
         next: () => {
           this.notify.emit(
             pending.mode === 'trim'
-              ? 'Descanso terminado. Desde hoy se puede agendar.'
-              : 'Descanso eliminado.'
+              ? 'Receso terminado. Desde hoy se puede agendar.'
+              : 'Receso eliminado.'
           );
           this.loadTimeOffs(true);
         },

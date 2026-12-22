@@ -1,0 +1,141 @@
+<section
+  aria-label="Resumen del día"
+  class="card-enter-animation"
+  [class]="
+    embedded()
+      ? 'mt-3 pt-3 border-t border-gray-100'
+      : 'bg-white rounded-2xl shadow-lg px-4 py-3.5 border-2 border-blue-100'
+  "
+>
+  @if (!embedded()) {
+    <h2 class="text-sm font-bold text-[#163c63] mb-2.5">Resumen del día</h2>
+  }
+
+  <!-- Único texto que se anuncia al cambiar las cifras -->
+  <p class="sr-only" aria-live="polite" aria-atomic="true">
+    {{ announcement() }}
+  </p>
+
+  @switch (view()) {
+    @case ('error') {
+      <div
+        role="alert"
+        class="flex flex-wrap items-center justify-between gap-2 bg-red-50 border-2 border-red-300 text-red-700 rounded-xl px-3 py-2 text-sm"
+      >
+        <span class="flex items-center gap-2">
+          <svg lucideTriangleAlert [size]="16" class="shrink-0"></svg>
+          No se pudo cargar el resumen
+        </span>
+        <app-button
+          variant="secondary"
+          extraClass="!px-3 !py-1.5 !text-sm focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#215c98]"
+          (buttonClick)="retry.emit()"
+        >
+          Reintentar
+        </app-button>
+      </div>
+    }
+    @case ('loading') {
+      <!-- Esqueleto: ocupa lo mismo que las cifras para no mover el panel -->
+      <div
+        aria-hidden="true"
+        class="animate-pulse motion-reduce:animate-none"
+        data-testid="summary-skeleton"
+      >
+        @if (embedded()) {
+          <div class="grid grid-cols-3 gap-1.5">
+            @for (item of skeletonItems; track item) {
+              <div class="h-12.5 rounded-lg bg-[#d9e9f8]"></div>
+            }
+          </div>
+          <div class="h-1.5 mt-2 rounded-full bg-[#d9e9f8]"></div>
+        } @else {
+          <div class="flex items-center gap-3.5">
+            <div
+              class="size-19 shrink-0 rounded-full border-8 border-[#d9e9f8]"
+            ></div>
+            <div class="flex-1 flex flex-col gap-1">
+              @for (item of skeletonItems; track item) {
+                <div class="h-7 rounded-md bg-[#d9e9f8]"></div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+    @case ('empty') {
+      <p
+        aria-hidden="true"
+        class="flex items-center gap-2 text-sm text-gray-700 transition-opacity duration-200"
+        [class.opacity-70]="loading()"
+      >
+        <svg lucideCalendarX [size]="18" class="text-[#4e92d9] shrink-0"></svg>
+        {{ emptyMessage }}
+      </p>
+    }
+    @case ('data') {
+      @let data = summary()!;
+      <div
+        class="transition-opacity duration-200 motion-reduce:transition-none"
+        [class.opacity-70]="loading()"
+        [attr.aria-busy]="loading()"
+      >
+        @if (embedded()) {
+          <div class="grid grid-cols-3 gap-1.5">
+            @for (stat of stats(); track stat.label) {
+              <app-stat-item
+                layout="tile"
+                [label]="stat.label"
+                [value]="stat.value"
+                [hint]="stat.hint"
+                [dotClass]="stat.dotClass"
+                [animateOnInit]="!loading()"
+              />
+            }
+          </div>
+          <app-progress-indicator
+            class="mt-2"
+            shape="bar"
+            label="Citas atendidas hoy"
+            [value]="data.attended"
+            [max]="data.total"
+          />
+        } @else {
+          <div class="flex items-center gap-3.5">
+            <app-progress-indicator
+              class="shrink-0"
+              shape="ring"
+              label="Citas atendidas hoy"
+              [value]="data.attended"
+              [max]="data.total"
+            >
+              <!-- El anillo ya informa el avance a los lectores de pantalla -->
+              <span
+                aria-hidden="true"
+                class="text-lg font-bold text-[#163c63] whitespace-nowrap"
+                ><app-animated-counter
+                  [value]="data.attended"
+                  [animateOnInit]="!loading()" /><span
+                  class="text-xs font-medium text-gray-600"
+                  >/<app-animated-counter
+                    [value]="data.total"
+                    [animateOnInit]="!loading()" /></span
+              ></span>
+            </app-progress-indicator>
+            <div class="flex-1 min-w-0 flex flex-col gap-1">
+              @for (stat of stats(); track stat.label) {
+                <app-stat-item
+                  [label]="stat.label"
+                  [value]="stat.value"
+                  [hint]="stat.hint"
+                  [dotClass]="stat.dotClass"
+                  [animateOnInit]="!loading()"
+                />
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+  }
+</section>

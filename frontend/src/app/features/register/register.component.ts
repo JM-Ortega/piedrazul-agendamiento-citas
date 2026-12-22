@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   OnInit,
   signal,
@@ -17,6 +18,7 @@ import {
   LucideEye,
   LucideEyeOff,
   LucideKeyRound,
+  LucideRefreshCw,
   LucideSearch,
   LucideUserPlus,
 } from '@lucide/angular';
@@ -74,7 +76,26 @@ type PatientStatus =
  * garantiza que llegue, así que no se afirma que se haya enviado.
  */
 const CODE_REQUEST_ACCEPTED_MESSAGE =
-  'Hemos recibido tu solicitud. Si no recibes el código, podrás solicitar uno nuevo cuando termine el tiempo de espera o comunicarte con la clínica.';
+  'Hemos recibido tu solicitud. Si no recibes el código, revisa spam. También podrás solicitar uno nuevo cuando termine el tiempo de espera o comunicarte con la clínica.';
+
+/**
+ * Igual que {@link CODE_REQUEST_ACCEPTED_MESSAGE}, pero indicando el correo
+ * (ya enmascarado por el backend) al que se encoló el envío.
+ */
+function codeRequestAcceptedMessage(
+  maskedEmail: string | null | undefined
+): string {
+  return maskedEmail
+    ? `Hemos recibido tu solicitud. Enviaremos el código a ${maskedEmail}. Si no reconoces este correo o ya no tienes acceso a él, comunícate con la clínica. Si no lo recibes, revisa tu carpeta de spam; también podrás solicitar uno nuevo cuando termine el tiempo de espera.`
+    : CODE_REQUEST_ACCEPTED_MESSAGE;
+}
+
+/** Segundos que se deben esperar antes de poder solicitar otro código. */
+const RESEND_WAIT_SECONDS = 60;
+
+/** Confirmación breve que se muestra al aceptarse un reenvío del código. */
+const CODE_RESENT_MESSAGE =
+  'Solicitamos un nuevo código. Cuando te llegue, usa el más reciente.';
 
 /**
  * Textos acordados para los rechazos de la solicitud de código. Se fijan aquí
@@ -95,6 +116,7 @@ const CODE_REQUEST_ERROR_MESSAGES: Record<string, string> = {
     LucideArrowLeft,
     LucideCheckCircle,
     LucideKeyRound,
+    LucideRefreshCw,
     LucideSearch,
     LucideUserPlus,
     LucideDynamicIcon,
@@ -116,6 +138,11 @@ export class RegisterComponent implements OnInit {
   protected patientService = inject(PatientService);
   private keycloak = inject(Keycloak);
   private router = inject(Router);
+  private destroyRef = inject(DestroyRef);
+
+  constructor() {
+    this.destroyRef.onDestroy(() => clearInterval(this.resendTimer));
+  }
 
   @ViewChild('patientForm') patientFormRef?: PatientFormComponent;
   @ViewChild('existingUserForm') guardianFormRef?: ExistingUserFormComponent;
@@ -143,6 +170,23 @@ export class RegisterComponent implements OnInit {
   password = signal('');
   confirmPassword = signal('');
   verificationCode = signal('');
+
+  /** Correo enmascarado al que se envía el código; `null` si el backend no lo informa. */
+  maskedEmail = signal<string | null>(null);
+  /** Aviso del paso 3 sobre la solicitud del código y el correo de destino. */
+  readonly codeRequestMessage = computed(() =>
+    codeRequestAcceptedMessage(this.maskedEmail())
+  );
+  /** Segundos que faltan para poder solicitar otro código. */
+  resendSecondsLeft = signal(0);
+  isResending = signal(false);
+  readonly canResendCode = computed(
+    () =>
+      this.resendSecondsLeft() === 0 && !this.isResending() && !this.isLoading()
+  );
+  private resendTimer?: ReturnType<typeof setInterval>;
+  /** Documento para el que se solicitó el último código. */
+  private codeRequestedFor = '';
 
   /** Aceptación de la política de tratamiento de datos. Solo controla el envío; no se manda al backend. */
   acceptedPolicy = signal(false);
@@ -262,7 +306,14 @@ export class RegisterComponent implements OnInit {
     }
   }
 
+  /**
+   * Consulta el estado del documento ingresado y decide el flujo de registro.
+   * No hace nada si ya hay una búsqueda en curso (por ejemplo, al presionar
+   * Enter varias veces).
+   */
   searchPatient(): void {
+    if (this.isLoading()) return;
+
     this.patientStatus.set('idle');
     this.foundPatient.set(null);
     this.errorMessage.set('');
@@ -413,24 +464,37 @@ export class RegisterComponent implements OnInit {
     this.router.navigate(['/']);
   }
 
+  /**
+   * Envía el paso 2: crea la cuenta del paciente nuevo o, en los demás casos,
+   * solicita el código de verificación y avanza al paso 3. Si ya se pidió un
+   * código para el mismo documento y la espera sigue activa, vuelve al paso 3
+   * sin solicitar otro.
+   */
   submit(): void {
     if (!this.validateStep2()) return;
+
+    const identification = this.documentNumber();
+    if (
+      this.requiresOtp() &&
+      this.codeRequestedFor === identification &&
+      this.resendSecondsLeft() > 0
+    ) {
+      this.errorMessage.set('');
+      this.step.set(3);
+      return;
+    }
 
     this.isLoading.set(true);
     this.errorMessage.set('');
     this.successMessage.set('');
 
-    if (
-      this.isExistingPatient() ||
-      this.isExistingSystemUser() ||
-      this.needsPatientRoleOnly()
-    ) {
+    if (this.requiresOtp()) {
       this.patientService
-        .requestLinkUserAccountCode({ identification: this.documentNumber() })
+        .requestLinkUserAccountCode({ identification })
         .subscribe({
-          next: () => {
+          next: (response) => {
             this.isLoading.set(false);
-            this.successMessage.set(CODE_REQUEST_ACCEPTED_MESSAGE);
+            this.onCodeRequested(identification, response?.maskedEmail);
             this.step.set(3);
           },
           error: (err: AppError) => this.handleError(err),
@@ -461,8 +525,70 @@ export class RegisterComponent implements OnInit {
       });
   }
 
+  /**
+   * Solicita un nuevo código de verificación y reinicia la espera. No hace nada
+   * si la espera sigue activa o hay otra petición en curso.
+   */
+  resendCode(): void {
+    if (!this.canResendCode()) return;
+
+    const identification = this.documentNumber();
+    this.isResending.set(true);
+    this.errorMessage.set('');
+    this.successMessage.set('');
+    this.errors.set({});
+
+    this.patientService
+      .requestLinkUserAccountCode({ identification })
+      .subscribe({
+        next: (response) => {
+          this.isResending.set(false);
+          this.verificationCode.set('');
+          this.onCodeRequested(identification, response?.maskedEmail);
+          this.successMessage.set(CODE_RESENT_MESSAGE);
+        },
+        error: (err: AppError) => {
+          this.isResending.set(false);
+          this.handleError(err);
+        },
+      });
+  }
+
+  /**
+   * Registra una solicitud de código aceptada: guarda el correo de destino y
+   * empieza la espera para el siguiente envío.
+   *
+   * @param identification - Documento para el que se solicitó el código.
+   * @param maskedEmail - Correo enmascarado devuelto por el backend, si lo envía.
+   */
+  private onCodeRequested(
+    identification: string,
+    maskedEmail: string | null | undefined
+  ): void {
+    this.codeRequestedFor = identification;
+    this.maskedEmail.set(maskedEmail ?? null);
+    this.startResendCountdown();
+  }
+
+  /**
+   * Inicia la cuenta regresiva del reenvío. Se calcula contra la hora de fin
+   * para que siga siendo exacta aunque el navegador pause la pestaña.
+   */
+  private startResendCountdown(): void {
+    clearInterval(this.resendTimer);
+    const endsAt = Date.now() + RESEND_WAIT_SECONDS * 1000;
+    this.resendSecondsLeft.set(RESEND_WAIT_SECONDS);
+
+    this.resendTimer = setInterval(() => {
+      const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      this.resendSecondsLeft.set(left);
+      if (left === 0) clearInterval(this.resendTimer);
+    }, 1000);
+  }
+
+  /** Valida el código ingresado y completa el registro o la vinculación de la cuenta. */
   confirmCode(): void {
-    if (!this.validateStep3()) return;
+    if (!this.validateStep3() || this.isResending()) return;
 
     this.isLoading.set(true);
     this.errorMessage.set('');
@@ -486,6 +612,14 @@ export class RegisterComponent implements OnInit {
         next: () => this.onSuccess(),
         error: (err: AppError) => this.handleError(err),
       });
+  }
+
+  /** Para quien ya tiene la cuenta completa: inicia sesión con su documento. */
+  goToLogin(): void {
+    this.keycloak.login({
+      loginHint: this.documentNumber(),
+      redirectUri: window.location.origin + '/paciente',
+    });
   }
 
   private onSuccess(): void {

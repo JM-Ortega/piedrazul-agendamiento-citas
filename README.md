@@ -176,7 +176,8 @@ solo uso, descrito en
 | --- | --- | --- |
 | Pruebas unitarias y de contexto del backend | `cd backend && ./mvnw test` | Ejecuta las clases `*Test` (Surefire). Ninguna usa Testcontainers; las de integración `*IT` solo corren en `verify` |
 | Backend completo (como CI) | `cd backend && ./mvnw -B clean verify` | Incluye las pruebas `*IT`, que requieren Docker |
-| Frontend: compilación | `cd frontend && npm run build` | Es la comprobación que ejecuta CI |
+| Frontend: compilación | `cd frontend && npm run build` | La ejecuta CI |
+| Frontend: pruebas unitarias | `cd frontend && npm test -- --watch=false` | Las ejecuta CI después de compilar |
 | Frontend: lint | `cd frontend && npm run lint` | |
 | Infraestructura | Scripts en `infra/tests/` | No hay un comando único: cada script verifica un contrato concreto y puede requerir Docker u otras herramientas; léalo antes de ejecutarlo |
 

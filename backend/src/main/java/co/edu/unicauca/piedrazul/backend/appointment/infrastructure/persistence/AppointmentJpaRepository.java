@@ -100,4 +100,13 @@ public interface AppointmentJpaRepository extends JpaRepository<AppointmentEntit
             """)
     List<DoctorDailyCountView> countByDateGroupedByDoctorExcludingState(@Param("date") LocalDate date,
                                                                         @Param("excludedState") AppointmentState excludedState);
+
+    @Query("""
+            select a.appointmentState as state, count(a) as total
+            from AppointmentEntity a
+            where a.idDoctor = :idDoctor and a.date = :date
+            group by a.appointmentState
+            """)
+    List<DailyStateCountView> countByDoctorAndDateGroupedByState(@Param("idDoctor") UUID idDoctor,
+                                                                 @Param("date") LocalDate date);
 }

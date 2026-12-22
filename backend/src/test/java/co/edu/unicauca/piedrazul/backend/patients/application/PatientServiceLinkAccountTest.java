@@ -280,6 +280,26 @@ class PatientServiceLinkAccountTest {
     }
 
     @Test
+    void requestCode_shouldReturnTheMaskedEmailTheCodeWasQueuedTo() {
+        givenState(userId, true, false);
+
+        String masked = service.requestLinkUserAccountCode(DOC);
+
+        assertEquals("a***@e***.com", masked);
+        assertFalse(masked.contains("ana@example.com"));
+    }
+
+    @Test
+    void requestCode_shouldNotRevealTheEmailWhenTheRequestIsRejected() {
+        givenState(userId, true, true);
+
+        assertThrows(PatientAlreadyLinkedUserException.class, () -> service.requestLinkUserAccountCode(DOC));
+
+        verify(verificationModuleApi, never())
+                .requestCode(anyString(), any(), anyString(), anyString(), anyString(), any());
+    }
+
+    @Test
     void requestCode_shouldBeAllowedForStateD() {
         givenState(userId, true, false);
 

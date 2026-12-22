@@ -88,6 +88,7 @@ public class MedicalCheckupExternalServiceImpl implements MedicalCheckupExternal
     private MedicalCheckupResponse toResponse(MedicalCheckup ch, String doctorName) {
         return new MedicalCheckupResponse(
                 ch.getId(),
+                ch.getIdAppointment(),
                 ch.getAttendedAt(),
                 doctorName,
                 ch.getDescription()

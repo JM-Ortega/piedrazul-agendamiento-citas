@@ -17,6 +17,7 @@ import co.edu.unicauca.piedrazul.backend.appointment.domain.port.input.CountSche
 import co.edu.unicauca.piedrazul.backend.appointment.domain.port.input.GetAppointmentStatesUseCase;
 import co.edu.unicauca.piedrazul.backend.appointment.domain.port.input.GetAutonomousSchedulingContidionUseCase;
 import co.edu.unicauca.piedrazul.backend.appointment.domain.port.input.GetDoctorDailyAgendaUseCase;
+import co.edu.unicauca.piedrazul.backend.appointment.domain.port.input.GetDoctorDailySummaryUseCase;
 import co.edu.unicauca.piedrazul.backend.appointment.domain.port.input.IsNewPatientUseCase;
 import co.edu.unicauca.piedrazul.backend.appointment.domain.port.input.ListAppointmentsUseCase;
 import co.edu.unicauca.piedrazul.backend.appointment.domain.port.input.RegisterUnscheduledAttentionUseCase;
@@ -121,6 +122,7 @@ import static org.mockito.Mockito.when;
         GetAppointmentStatesUseCase.class, UpdateAutonomousSchedulingUseCase.class,
         GetAutonomousSchedulingContidionUseCase.class, RegisterUnscheduledAttentionUseCase.class,
         RescheduleAppointmentUseCase.class, GetDoctorDailyAgendaUseCase.class, CountScheduledAppointmentsUseCase.class,
+        GetDoctorDailySummaryUseCase.class,
         CheckExistenceByDocAndStateUseCase.class, AppointmentSchedulingService.class,
         ManualPatientResolutionStrategy.class, AutonomousPatientResolutionStrategy.class,
         PatientConsultPort.class, DoctorConfigConsultPort.class, ClinicalHistoryPort.class,
@@ -349,7 +351,6 @@ class ErrorDiagnosticsBoundaryTest {
 
     @ParameterizedTest
     @CsvSource({
-            "appointment, appointment",
             "medical, clinicalHistory",
             "report, Report",
             "patients, patients"
@@ -359,6 +360,18 @@ class ErrorDiagnosticsBoundaryTest {
         HttpResponse<String> response = get("/probe/" + probe + "/resources/" + MARKER, "ADMIN");
 
         assertProblem(response, 500, "INTERNAL_ERROR", module, FALLBACK);
+        assertThat(output.getAll()).doesNotContain(MARKER).doesNotContain("\tat ");
+        assertThat(linesAtLevel(output, "ERROR")).isEmpty();
+    }
+
+    @Test
+    void aMalformedAppointmentParameterIsABadRequestWithoutEchoingOrLoggingTheValue(CapturedOutput output)
+            throws Exception {
+        HttpResponse<String> response = get("/probe/appointment/resources/" + MARKER, "ADMIN");
+
+        assertProblem(response, 400, "INVALID_PARAMETER", "appointment",
+                "El parámetro 'id' tiene un formato inválido");
+        // El cuerpo sí lo contiene: "instance" es la ruta que envió el cliente. El detalle no lo repite.
         assertThat(output.getAll()).doesNotContain(MARKER).doesNotContain("\tat ");
         assertThat(linesAtLevel(output, "ERROR")).isEmpty();
     }

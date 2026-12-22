@@ -18,6 +18,7 @@ import {
 import { PaginationComponent } from '../../../../designSystem/molecules/pagination/pagination.component';
 import { SearchInputComponent } from '../../../../designSystem/molecules/searchInput/searchInput.component';
 import { PaginatedState } from '../../../../shared/helpers/paginatedState';
+import { parseLocalDateString } from '../../../../shared/helpers/transformDateLocal';
 import { AppError } from '../../../../shared/models/interfaces/apiError.model';
 import { Patient } from '../../../../shared/models/interfaces/patient.model';
 import { SystemPatient } from '../../../../shared/models/interfaces/systemPatient.model';
@@ -73,6 +74,7 @@ export class AdminPatientsComponent {
   results = signal<SystemPatient[]>([]);
   loading = signal(false);
   searched = signal(false);
+  searchError = signal<string | null>(null);
   private readonly searchState = new PaginatedState<SystemPatient>();
   readonly pagination = this.searchState.pagination;
   private currentTerm = '';
@@ -119,6 +121,7 @@ export class AdminPatientsComponent {
 
   private loadSearchPage(page: number): void {
     this.loading.set(true);
+    this.searchError.set(null);
     this.adminService.searchPatients(this.currentTerm, page).subscribe({
       next: (res) => {
         this.searchState.set(res);
@@ -128,6 +131,7 @@ export class AdminPatientsComponent {
       error: () => {
         this.results.set([]);
         this.searchState.clear();
+        this.searchError.set('No se pudo realizar la búsqueda de pacientes.');
         this.loading.set(false);
       },
     });
@@ -218,7 +222,7 @@ export class AdminPatientsComponent {
   }
 
   private calculateAge(birthDate: string): number {
-    const birth = new Date(birthDate);
+    const birth = parseLocalDateString(birthDate);
     const today = new Date();
     let age = today.getFullYear() - birth.getFullYear();
     const monthDiff = today.getMonth() - birth.getMonth();

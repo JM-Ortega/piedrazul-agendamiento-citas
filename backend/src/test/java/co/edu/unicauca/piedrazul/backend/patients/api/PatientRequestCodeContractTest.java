@@ -243,16 +243,39 @@ class PatientRequestCodeContractTest {
     // ── 200 ───────────────────────────────────────────────────────────────
 
     @Test
-    void anAcceptedRequestAnswersOkWithAnEmptyBody() throws Exception {
-        givenEligiblePerson(KNOWN_DOC, PHONE, "ana.ruiz@example.com");
+    void anAcceptedRequestAnswersOkWithTheMaskedEmailOnly() throws Exception {
+        givenEligiblePerson(KNOWN_DOC, PHONE, "ana.ruiz@gmail.com");
         givenDelivery(true, true);
 
         MvcResult result = request(KNOWN_DOC);
 
         assertThat(result.getResponse().getStatus()).isEqualTo(200);
-        assertThat(result.getResponse().getContentAsString()).isEmpty();
-        verify(sender).sendCode(eq(KNOWN_DOC), anyString(), eq(PHONE), eq("ana.ruiz@example.com"),
+        JsonNode body = body(result);
+        assertThat(body.fieldNames()).toIterable().containsExactly("maskedEmail");
+        assertThat(body.get("maskedEmail").asText()).isEqualTo("an***@gmail.com");
+
+        // La dirección completa, el teléfono y los identificadores internos no salen en la respuesta.
+        String raw = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(raw)
+                .doesNotContain("ana.ruiz")
+                .doesNotContain("ruiz")
+                .doesNotContain(PHONE)
+                .doesNotContain(personId.toString())
+                .doesNotContain(userId.toString());
+
+        verify(sender).sendCode(eq(KNOWN_DOC), anyString(), eq(PHONE), eq("ana.ruiz@gmail.com"),
                 anyString(), eq(5), any(), eq(personId), any());
+    }
+
+    @Test
+    void anAcceptedRequestWithoutAnEmailAnswersOkWithANullMaskedEmail() throws Exception {
+        givenEligiblePerson(KNOWN_DOC, PHONE, null);
+        givenDelivery(true, true);
+
+        MvcResult result = request(KNOWN_DOC);
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(body(result).get("maskedEmail").isNull()).isTrue();
     }
 
     // ── 429 sin cambios ───────────────────────────────────────────────────

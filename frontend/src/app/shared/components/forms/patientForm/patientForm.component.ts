@@ -26,6 +26,7 @@ import {
   SelectOption,
 } from '../../../../designSystem/atoms/select/select.component';
 import { DatepickerComponent } from '../../../../designSystem/molecules/datepicker/datepicker.component';
+import { EmailInputComponent } from '../../../../designSystem/molecules/emailInput/emailInput.component';
 import {
   DEFAULT_DOCUMENT_MAX_LENGTH,
   DOCUMENT_RULES,
@@ -72,7 +73,13 @@ export const EMPTY_PATIENT_FORM: PatientFormData = {
 @Component({
   selector: 'app-patient-data-form',
   standalone: true,
-  imports: [FormsModule, InputComponent, SelectComponent, DatepickerComponent],
+  imports: [
+    FormsModule,
+    InputComponent,
+    EmailInputComponent,
+    SelectComponent,
+    DatepickerComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     {
