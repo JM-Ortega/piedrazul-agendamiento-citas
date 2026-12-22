@@ -19,28 +19,18 @@ import {
   provideLucideIcons,
 } from '@lucide/angular';
 import {
-  createInterceptorCondition,
   INCLUDE_BEARER_TOKEN_INTERCEPTOR_CONFIG,
   provideKeycloak,
 } from 'keycloak-angular';
 import { environment } from '../environments/environment';
 import { routes } from './app.routes';
+import { apiUrlCondition } from './core/auth/apiBearerCondition';
 import { authPolicyInterceptor } from './core/auth/authPolicy.interceptor';
 import {
   installRefreshDeadline,
   keycloakTokenEndpoint,
 } from './core/auth/refreshDeadline';
 import { errorInterceptor } from './core/interceptors/error.interceptor';
-
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-const apiBasePattern = escapeRegex(environment.apiUrl);
-const apiUrlCondition = createInterceptorCondition({
-  urlPattern: new RegExp(`^${apiBasePattern}(\\/.*)?$`, 'i'),
-  bearerPrefix: 'Bearer',
-});
 
 export const appConfig: ApplicationConfig = {
   providers: [

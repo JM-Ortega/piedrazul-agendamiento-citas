@@ -9,10 +9,7 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import Keycloak from 'keycloak-js';
-import {
-  createInterceptorCondition,
-  INCLUDE_BEARER_TOKEN_INTERCEPTOR_CONFIG,
-} from 'keycloak-angular';
+import { INCLUDE_BEARER_TOKEN_INTERCEPTOR_CONFIG } from 'keycloak-angular';
 import { environment } from '../../../environments/environment';
 import { errorInterceptor } from '../interceptors/error.interceptor';
 import {
@@ -24,6 +21,7 @@ import { AppHealthService } from '../services/app-health.service';
 import { AuthRecoveryService } from '../services/authRecovery.service';
 import { DoctorService } from '../services/doctor.service';
 import { SessionInactivityService } from '../services/sessionInactivity.service';
+import { apiUrlCondition } from './apiBearerCondition';
 import { authPolicyInterceptor } from './authPolicy.interceptor';
 import {
   installRefreshDeadline,
@@ -124,15 +122,7 @@ async function setup(
       { provide: Keycloak, useValue: kc },
       {
         provide: INCLUDE_BEARER_TOKEN_INTERCEPTOR_CONFIG,
-        useValue: [
-          createInterceptorCondition({
-            urlPattern: new RegExp(
-              `^${API.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\/.*)?$`,
-              'i'
-            ),
-            bearerPrefix: 'Bearer',
-          }),
-        ],
+        useValue: [apiUrlCondition],
       },
       {
         provide: SessionInactivityService,
