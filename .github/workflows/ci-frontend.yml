@@ -38,3 +38,7 @@ jobs:
       - name: Build producción
         working-directory: frontend
         run: npm run build
+
+      - name: Pruebas unitarias
+        working-directory: frontend
+        run: npm test -- --watch=false
